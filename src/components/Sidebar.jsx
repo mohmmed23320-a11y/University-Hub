@@ -1,8 +1,12 @@
 
-import { Link, NavLink } from "react-router-dom";
+import { NavLink } from "react-router-dom";
+import { useAuth } from "../context/AuthContext";
 
 function Sidebar({ isOpen, onClose }) {
-  // كلاس الرابط النشط
+  const { user } = useAuth();
+
+  const isAdmin = user?.role === "admin";
+
   const getLinkClass = ({ isActive }) =>
     `sidebar-link ${isActive ? "active" : ""}`;
 
@@ -33,16 +37,13 @@ function Sidebar({ isOpen, onClose }) {
 
         {/* Main Menu */}
         <div className="sidebar-section">
-
           <span className="sidebar-title">
             القائمة الرئيسية
           </span>
 
           <nav className="nav flex-column">
-
             <NavLink
-              to="/"
-              end
+              to="/dashboard"
               className={getLinkClass}
               onClick={onClose}
             >
@@ -76,19 +77,16 @@ function Sidebar({ isOpen, onClose }) {
               <i className="bi bi-clipboard-check"></i>
               <span>المهام والواجبات</span>
             </NavLink>
-
           </nav>
         </div>
 
         {/* Account Menu */}
         <div className="sidebar-section">
-
           <span className="sidebar-title">
             الحساب
           </span>
 
           <nav className="nav flex-column">
-
             <NavLink
               to="/profile"
               className={getLinkClass}
@@ -115,13 +113,50 @@ function Sidebar({ isOpen, onClose }) {
               <i className="bi bi-bell"></i>
               <span>الإشعارات</span>
             </NavLink>
-
           </nav>
         </div>
 
+        {/* Admin Menu */}
+        {isAdmin && (
+          <div className="sidebar-section">
+            <span className="sidebar-title">
+              إدارة النظام
+            </span>
+
+            <nav className="nav flex-column">
+              <NavLink
+                to="/admin"
+                end
+                className={getLinkClass}
+                onClick={onClose}
+              >
+                <i className="bi bi-speedometer2"></i>
+                <span>لوحة تحكم الأدمن</span>
+              </NavLink>
+
+              <NavLink
+                to="/admin/subjects"
+                className={getLinkClass}
+                onClick={onClose}
+              >
+                <i className="bi bi-journal-bookmark"></i>
+                <span>إدارة المواد</span>
+              </NavLink>
+
+              <NavLink
+                to="/schedule"
+                className={getLinkClass}
+                onClick={onClose}
+              >
+                <i className="bi bi-calendar-plus"></i>
+                <span>إدارة المحاضرات</span>
+              </NavLink>
+            </nav>
+          </div>
+        )}
+
         {/* Sidebar Footer */}
         <div className="sidebar-footer">
-
           <div className="help-icon">
             <i className="bi bi-headset"></i>
           </div>
@@ -130,7 +165,6 @@ function Sidebar({ isOpen, onClose }) {
             <strong>تحتاج مساعدة؟</strong>
             <p>نحن هنا لمساعدتك</p>
           </div>
-
         </div>
 
       </aside>
@@ -139,4 +173,3 @@ function Sidebar({ isOpen, onClose }) {
 }
 
 export default Sidebar;
-

@@ -7,18 +7,11 @@ import TasksChart from "../components/TasksChart";
 import api from "../services/api";
 import { useAuth } from "../context/AuthContext";
 
-// ترتيب الأيام حسب JavaScript
 const weekDays = [
-  "Sunday",
-  "Monday",
-  "Tuesday",
-  "Wednesday",
-  "Thursday",
-  "Friday",
-  "Saturday",
+  "Sunday", "Monday", "Tuesday", "Wednesday",
+  "Thursday", "Friday", "Saturday",
 ];
 
-// ترجمة الأيام
 const arabicDays = {
   Sunday: "الأحد",
   Monday: "الإثنين",
@@ -29,64 +22,52 @@ const arabicDays = {
   Saturday: "السبت",
 };
 
-// ترجمة أنواع المحاضرات
 const lectureTypes = {
   Lecture: "محاضرة",
   Section: "سكشن",
   Lab: "معمل",
 };
 
-// ترجمة الأولويات
 const priorityLabels = {
   High: "مهم",
   Medium: "متوسط",
   Low: "عادي",
 };
 
-// ألوان الأولويات
 const priorityColors = {
   High: "danger",
   Medium: "warning",
   Low: "success",
 };
 
-// الحصول على تاريخ اليوم
 const getTodayDate = () => {
   const today = new Date();
-
   const year = today.getFullYear();
   const month = String(today.getMonth() + 1).padStart(2, "0");
   const day = String(today.getDate()).padStart(2, "0");
-
   return `${year}-${month}-${day}`;
 };
 
-// تحويل التاريخ إلى صيغة مناسبة للمقارنة
 const getDateValue = (date) => {
   if (!date) return "";
 
-  const parsedDate = new Date(date);
+  const parsed = new Date(date);
+  if (Number.isNaN(parsed.getTime())) return "";
 
-  if (Number.isNaN(parsedDate.getTime())) return "";
-
-  const year = parsedDate.getFullYear();
-  const month = String(parsedDate.getMonth() + 1).padStart(2, "0");
-  const day = String(parsedDate.getDate()).padStart(2, "0");
+  const year = parsed.getFullYear();
+  const month = String(parsed.getMonth() + 1).padStart(2, "0");
+  const day = String(parsed.getDate()).padStart(2, "0");
 
   return `${year}-${month}-${day}`;
 };
 
-// تنسيق التاريخ
 const formatDate = (date) => {
   if (!date) return "غير محدد";
 
-  const parsedDate = new Date(date);
+  const parsed = new Date(date);
+  if (Number.isNaN(parsed.getTime())) return "غير محدد";
 
-  if (Number.isNaN(parsedDate.getTime())) {
-    return "غير محدد";
-  }
-
-  return parsedDate.toLocaleDateString("ar-EG", {
+  return parsed.toLocaleDateString("ar-EG", {
     day: "numeric",
     month: "long",
   });
@@ -102,27 +83,29 @@ function Dashboard() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
-  // جلب بيانات لوحة التحكم من Backend
   useEffect(() => {
+    let cancelled = false;
+
     const fetchDashboardData = async () => {
       try {
         setLoading(true);
         setError("");
 
-        const [coursesResponse, schedulesResponse, tasksResponse] =
+        const [subjectsResponse, schedulesResponse, tasksResponse] =
           await Promise.all([
-            api.get("/courses"),
+            api.get("/subjects"),
             api.get("/schedules"),
             api.get("/tasks"),
           ]);
 
-        const coursesData = coursesResponse.data.courses || [];
+        if (cancelled) return;
+
+        const subjectsData = subjectsResponse.data.subjects || [];
         const schedulesData = schedulesResponse.data.schedules || [];
         const tasksData = tasksResponse.data.tasks || [];
 
-        setCourses(coursesData);
+        setCourses(subjectsData);
 
-        // فلترة الجدول حسب السنة والفصل الدراسي للمستخدم
         const filteredSchedules = schedulesData.filter((lecture) => {
           const matchesYear =
             !user?.academicYear ||
@@ -138,21 +121,25 @@ function Dashboard() {
         setLectures(filteredSchedules);
         setTasks(tasksData);
       } catch (err) {
-        console.error("Dashboard Error:", err);
+        if (cancelled) return;
 
+        console.error("Dashboard Error:", err);
         setError(
           err.response?.data?.message ||
-            "حدث خطأ أثناء تحميل بيانات لوحة التحكم"
+          "حدث خطأ أثناء تحميل بيانات لوحة التحكم"
         );
       } finally {
-        setLoading(false);
+        if (!cancelled) setLoading(false);
       }
     };
 
     fetchDashboardData();
+
+    return () => {
+      cancelled = true;
+    };
   }, [user?.academicYear, user?.semester]);
 
-  // حساب المهام المكتملة والمتبقية
   const completedTasks = tasks.filter(
     (task) => task.status === "Completed"
   ).length;
@@ -161,7 +148,6 @@ function Dashboard() {
     (task) => task.status !== "Completed"
   ).length;
 
-  // الوقت الحالي
   const now = new Date();
   const todayIndex = now.getDay();
 
@@ -169,7 +155,6 @@ function Dashboard() {
     `${String(now.getHours()).padStart(2, "0")}:` +
     `${String(now.getMinutes()).padStart(2, "0")}`;
 
-  // المحاضرات القادمة
   const upcomingLectures = [...lectures]
     .filter((lecture) => {
       const lectureDay = weekDays.indexOf(lecture.day);
@@ -195,15 +180,12 @@ function Dashboard() {
       const dayB =
         (weekDays.indexOf(b.day) - todayIndex + 7) % 7;
 
-      if (dayA !== dayB) {
-        return dayA - dayB;
-      }
+      if (dayA !== dayB) return dayA - dayB;
 
       return a.startTime.localeCompare(b.startTime);
     })
     .slice(0, 3);
 
-  // المهام القادمة
   const todayDate = getTodayDate();
 
   const upcomingTasks = [...tasks]
@@ -221,41 +203,27 @@ function Dashboard() {
 
   return (
     <div>
-      {/* Page Header */}
-
       <div className="mb-4">
         <h3 className="fw-bold">لوحة التحكم</h3>
-
         <p className="text-secondary">
           إليك ملخص نشاطك الجامعي
         </p>
       </div>
 
-      {/* Loading */}
-
       {loading && (
         <div className="text-center py-5">
-          <div
-            className="spinner-border text-primary"
-            role="status"
-          >
-            <span className="visually-hidden">
-              Loading...
-            </span>
+          <div className="spinner-border text-primary" role="status">
+            <span className="visually-hidden">Loading...</span>
           </div>
-
           <p className="text-secondary mt-3">
             جاري تحميل بيانات لوحة التحكم...
           </p>
         </div>
       )}
 
-      {/* Error */}
-
       {!loading && error && (
         <div className="alert alert-danger">
           {error}
-
           <button
             className="btn btn-sm btn-outline-danger d-block mt-2"
             onClick={() => window.location.reload()}
@@ -265,12 +233,8 @@ function Dashboard() {
         </div>
       )}
 
-      {/* Dashboard Content */}
-
       {!loading && !error && (
         <>
-          {/* Statistics */}
-
           <div className="row g-3 mb-4">
             <div className="col-12 col-sm-6 col-xl-3">
               <StatCard
@@ -313,23 +277,57 @@ function Dashboard() {
             </div>
           </div>
 
-          {/* Main Content */}
+          {/* المواد الدراسية */}
+          <div className="card dashboard-card mb-4">
+            <div className="card-body">
+              <div className="d-flex justify-content-between align-items-center mb-4">
+                <h5 className="fw-bold mb-0">المواد الدراسية</h5>
+                <Link to="/courses" className="text-decoration-none">
+                  عرض كل المواد
+                </Link>
+              </div>
+
+              {courses.length > 0 ? (
+                <div className="row g-3">
+                  {courses.slice(0, 6).map((subject) => (
+                    <div className="col-12 col-md-6 col-xl-4" key={subject._id}>
+                      <div className="border rounded-3 p-3 h-100">
+                        <div className="d-flex align-items-center gap-2 mb-2">
+                          <i className="bi bi-book fs-4 text-primary"></i>
+                          <h6 className="fw-bold mb-0">
+                            {subject.name}
+                          </h6>
+                        </div>
+                        <small className="text-secondary">
+                          {subject.code || "بدون كود"}
+                        </small>
+                        {subject.instructor && (
+                          <p className="small text-secondary mt-2 mb-0">
+                            الدكتور: {subject.instructor}
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="text-center py-4">
+                  <i className="bi bi-book fs-1 text-muted"></i>
+                  <p className="text-secondary mt-2 mb-0">
+                    لا توجد مواد دراسية متاحة لهذا الفصل حاليًا
+                  </p>
+                </div>
+              )}
+            </div>
+          </div>
 
           <div className="row g-3">
-            {/* Upcoming Lectures */}
-
             <div className="col-12 col-xl-7">
               <div className="card dashboard-card h-100">
                 <div className="card-body">
                   <div className="d-flex justify-content-between align-items-center mb-4">
-                    <h5 className="fw-bold mb-0">
-                      المحاضرات القادمة
-                    </h5>
-
-                    <Link
-                      to="/schedule"
-                      className="text-decoration-none"
-                    >
+                    <h5 className="fw-bold mb-0">المحاضرات القادمة</h5>
+                    <Link to="/schedule" className="text-decoration-none">
                       عرض الجدول
                     </Link>
                   </div>
@@ -341,31 +339,26 @@ function Dashboard() {
                           <div className="lecture-time">
                             {lecture.startTime}
                           </div>
-
                           <div className="flex-grow-1">
                             <h6 className="fw-bold mb-1">
                               {lecture.title}
                             </h6>
-
                             <small className="text-secondary">
                               {arabicDays[lecture.day] || lecture.day}
                               {" - "}
                               {lecture.location}
                             </small>
                           </div>
-
                           <span className="badge text-bg-primary">
                             {lectureTypes[lecture.type] || "محاضرة"}
                           </span>
                         </div>
-
                         <hr />
                       </div>
                     ))
                   ) : (
                     <div className="text-center py-5">
                       <i className="bi bi-calendar-x fs-1 text-muted"></i>
-
                       <p className="text-secondary mt-3 mb-0">
                         لا توجد محاضرات قادمة
                       </p>
@@ -375,20 +368,12 @@ function Dashboard() {
               </div>
             </div>
 
-            {/* Upcoming Tasks */}
-
             <div className="col-12 col-xl-5">
               <div className="card dashboard-card h-100">
                 <div className="card-body">
                   <div className="d-flex justify-content-between align-items-center mb-4">
-                    <h5 className="fw-bold mb-0">
-                      المهام القادمة
-                    </h5>
-
-                    <Link
-                      to="/tasks"
-                      className="text-decoration-none"
-                    >
+                    <h5 className="fw-bold mb-0">المهام القادمة</h5>
+                    <Link to="/tasks" className="text-decoration-none">
                       عرض المهام
                     </Link>
                   </div>
@@ -401,11 +386,9 @@ function Dashboard() {
                             <h6 className="fw-bold mb-1">
                               {task.title}
                             </h6>
-
                             <small className="text-secondary">
                               موعد التسليم: {formatDate(task.dueDate)}
                             </small>
-
                             {task.dueDate &&
                               getDateValue(task.dueDate) < todayDate && (
                                 <small className="text-danger d-block mt-1">
@@ -413,21 +396,18 @@ function Dashboard() {
                                 </small>
                               )}
                           </div>
-
                           <span
                             className={`badge text-bg-${priorityColors[task.priority] || "secondary"}`}
                           >
                             {priorityLabels[task.priority] || "عادي"}
                           </span>
                         </div>
-
                         <hr />
                       </div>
                     ))
                   ) : (
                     <div className="text-center py-5">
                       <i className="bi bi-check-circle fs-1 text-success"></i>
-
                       <p className="text-secondary mt-3 mb-0">
                         لا توجد مهام مطلوبة حاليًا
                       </p>
@@ -437,8 +417,6 @@ function Dashboard() {
               </div>
             </div>
           </div>
-
-          {/* Tasks Chart */}
 
           <div className="row g-3 mt-1">
             <div className="col-12 col-lg-6">

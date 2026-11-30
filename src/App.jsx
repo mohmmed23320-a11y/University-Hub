@@ -18,6 +18,7 @@ import Tasks from "./Pages/Tasks";
 import Profile from "./Pages/Profile";
 import Settings from "./Pages/Settings";
 import Notifications from "./Pages/Notifications";
+import AdminSubjects from "./Pages/AdminSubjects";
 
 // Components
 import ProtectedRoute from "./components/ProtectedRoute";
@@ -26,16 +27,10 @@ import AdminRoute from "./components/AdminRoute";
 function App() {
   return (
     <Routes>
-
-      {/* Public Routes */}
-
       <Route path="/login" element={<Login />} />
       <Route path="/register" element={<Register />} />
 
-      {/* Protected Routes */}
-
       <Route element={<ProtectedRoute />}>
-
         <Route
           path="/dashboard"
           element={
@@ -99,8 +94,6 @@ function App() {
           }
         />
 
-        {/* Admin Routes */}
-
         <Route element={<AdminRoute />}>
           <Route
             path="/admin"
@@ -110,24 +103,27 @@ function App() {
               </DashboardLayout>
             }
           />
+
+          <Route
+            path="/admin/subjects"
+            element={
+              <DashboardLayout>
+                <AdminSubjects />
+              </DashboardLayout>
+            }
+          />
         </Route>
-
       </Route>
-
-      {/* Default Route */}
 
       <Route
         path="/"
         element={<Navigate to="/dashboard" replace />}
       />
 
-      {/* Not Found */}
-
       <Route
         path="*"
         element={<Navigate to="/dashboard" replace />}
       />
-
     </Routes>
   );
 }
