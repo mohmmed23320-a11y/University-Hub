@@ -8,8 +8,13 @@ import api from "../services/api";
 import { useAuth } from "../context/AuthContext";
 
 const weekDays = [
-  "Sunday", "Monday", "Tuesday", "Wednesday",
-  "Thursday", "Friday", "Saturday",
+  "Sunday",
+  "Monday",
+  "Tuesday",
+  "Wednesday",
+  "Thursday",
+  "Friday",
+  "Saturday",
 ];
 
 const arabicDays = {
@@ -45,6 +50,7 @@ const getTodayDate = () => {
   const year = today.getFullYear();
   const month = String(today.getMonth() + 1).padStart(2, "0");
   const day = String(today.getDate()).padStart(2, "0");
+
   return `${year}-${month}-${day}`;
 };
 
@@ -52,6 +58,7 @@ const getDateValue = (date) => {
   if (!date) return "";
 
   const parsed = new Date(date);
+
   if (Number.isNaN(parsed.getTime())) return "";
 
   const year = parsed.getFullYear();
@@ -65,12 +72,22 @@ const formatDate = (date) => {
   if (!date) return "غير محدد";
 
   const parsed = new Date(date);
+
   if (Number.isNaN(parsed.getTime())) return "غير محدد";
 
   return parsed.toLocaleDateString("ar-EG", {
     day: "numeric",
     month: "long",
   });
+};
+
+const getGreeting = () => {
+  const hour = new Date().getHours();
+
+  if (hour < 12) return "صباح الخير";
+  if (hour < 17) return "مساء الخير";
+
+  return "مساء النور";
 };
 
 function Dashboard() {
@@ -91,45 +108,86 @@ function Dashboard() {
         setLoading(true);
         setError("");
 
-        const [subjectsResponse, schedulesResponse, tasksResponse] =
-          await Promise.all([
-            api.get("/subjects"),
-            api.get("/schedules"),
-            api.get("/tasks"),
-          ]);
+        const [
+          subjectsResponse,
+          schedulesResponse,
+          tasksResponse,
+        ] = await Promise.all([
+          api.get("/subjects"),
+          api.get("/schedules"),
+          api.get("/tasks"),
+        ]);
 
         if (cancelled) return;
 
-        const subjectsData = subjectsResponse.data.subjects || [];
-        const schedulesData = schedulesResponse.data.schedules || [];
-        const tasksData = tasksResponse.data.tasks || [];
+        const subjectsData = Array.isArray(
+          subjectsResponse.data.subjects
+        )
+          ? subjectsResponse.data.subjects
+          : [];
+
+        const schedulesData = Array.isArray(
+          schedulesResponse.data.schedules
+        )
+          ? schedulesResponse.data.schedules
+          : [];
+
+        const tasksData = Array.isArray(
+          tasksResponse.data.tasks
+        )
+          ? tasksResponse.data.tasks
+          : [];
 
         setCourses(subjectsData);
+        setTasks(tasksData);
 
-        const filteredSchedules = schedulesData.filter((lecture) => {
-          const matchesYear =
-            !user?.academicYear ||
-            lecture.academicYear === user.academicYear;
+        // فلترة محاضرات الطالب حسب السنة والترم والقسم.
+        // المدير يشاهد جميع المحاضرات.
+        const isAdmin = user?.role === "admin";
 
-          const matchesSemester =
-            !user?.semester ||
-            lecture.semester === user.semester;
+        const filteredSchedules = isAdmin
+          ? schedulesData
+          : schedulesData.filter((lecture) => {
+              const matchesYear =
+                !user?.academicYear ||
+                lecture.academicYear === user.academicYear;
 
-          return matchesYear && matchesSemester;
-        });
+              const matchesSemester =
+                !user?.semester ||
+                lecture.semester === user.semester;
+
+              const subjectDepartment =
+                typeof lecture.subject === "object" &&
+                lecture.subject !== null
+                  ? lecture.subject.department
+                  : null;
+
+              const matchesDepartment =
+                !user?.department ||
+                !subjectDepartment ||
+                subjectDepartment === user.department;
+
+              return (
+                matchesYear &&
+                matchesSemester &&
+                matchesDepartment
+              );
+            });
 
         setLectures(filteredSchedules);
-        setTasks(tasksData);
       } catch (err) {
         if (cancelled) return;
 
         console.error("Dashboard Error:", err);
+
         setError(
           err.response?.data?.message ||
-          "حدث خطأ أثناء تحميل بيانات لوحة التحكم"
+            "حدث خطأ أثناء تحميل بيانات لوحة التحكم"
         );
       } finally {
-        if (!cancelled) setLoading(false);
+        if (!cancelled) {
+          setLoading(false);
+        }
       }
     };
 
@@ -138,7 +196,12 @@ function Dashboard() {
     return () => {
       cancelled = true;
     };
-  }, [user?.academicYear, user?.semester]);
+  }, [
+    user?.academicYear,
+    user?.semester,
+    user?.department,
+    user?.role,
+  ]);
 
   const completedTasks = tasks.filter(
     (task) => task.status === "Completed"
@@ -148,6 +211,7 @@ function Dashboard() {
     (task) => task.status !== "Completed"
   ).length;
 
+  // حساب المحاضرات القادمة حسب اليوم والوقت الحالي.
   const now = new Date();
   const todayIndex = now.getDay();
 
@@ -159,13 +223,16 @@ function Dashboard() {
     .filter((lecture) => {
       const lectureDay = weekDays.indexOf(lecture.day);
 
+      // تجاهل أي محاضرة ليس لها يوم صحيح.
       if (lectureDay === -1) return false;
 
       const dayDifference =
         (lectureDay - todayIndex + 7) % 7;
 
+      // إخفاء محاضرات اليوم التي بدأ وقتها أو انتهى.
       if (
         dayDifference === 0 &&
+        lecture.startTime &&
         lecture.startTime <= currentTime
       ) {
         return false;
@@ -180,9 +247,13 @@ function Dashboard() {
       const dayB =
         (weekDays.indexOf(b.day) - todayIndex + 7) % 7;
 
-      if (dayA !== dayB) return dayA - dayB;
+      if (dayA !== dayB) {
+        return dayA - dayB;
+      }
 
-      return a.startTime.localeCompare(b.startTime);
+      return (a.startTime || "").localeCompare(
+        b.startTime || ""
+      );
     })
     .slice(0, 3);
 
@@ -201,29 +272,83 @@ function Dashboard() {
     })
     .slice(0, 3);
 
+  const currentDate = now.toLocaleDateString("ar-EG", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  });
+
   return (
-    <div>
-      <div className="mb-4">
-        <h3 className="fw-bold">لوحة التحكم</h3>
-        <p className="text-secondary">
-          إليك ملخص نشاطك الجامعي
-        </p>
-      </div>
+    <div className="dashboard-page">
+      {/* Dashboard Welcome */}
+
+      <section className="dashboard-hero mb-4">
+        <div className="dashboard-hero-content">
+          <span className="dashboard-eyebrow">
+            <i className="bi bi-grid-1x2-fill"></i>
+            بوابتك الجامعية
+          </span>
+
+          <h2 className="dashboard-welcome">
+            {getGreeting()}،
+            <span>
+              {user?.name || "طالبنا العزيز"}
+            </span>
+          </h2>
+
+          <p className="dashboard-description">
+            تابع رحلتك الدراسية، ونظّم محاضراتك ومهامك
+            من مكان واحد.
+          </p>
+
+          <div className="dashboard-meta">
+            {user?.academicYear && (
+              <span>
+                <i className="bi bi-mortarboard"></i>
+                {user.academicYear}
+              </span>
+            )}
+
+            {user?.semester && (
+              <span>
+                <i className="bi bi-calendar3"></i>
+                {user.semester}
+              </span>
+            )}
+          </div>
+        </div>
+
+        <div className="dashboard-date">
+          <i className="bi bi-calendar-event"></i>
+          <span>{currentDate}</span>
+        </div>
+
+        <div className="dashboard-hero-decoration">
+          <i className="bi bi-mortarboard-fill"></i>
+        </div>
+      </section>
+
+      {/* Loading */}
 
       {loading && (
-        <div className="text-center py-5">
-          <div className="spinner-border text-primary" role="status">
-            <span className="visually-hidden">Loading...</span>
+        <div className="dashboard-state">
+          <div className="spinner-border" role="status">
+            <span className="visually-hidden">
+              Loading...
+            </span>
           </div>
-          <p className="text-secondary mt-3">
-            جاري تحميل بيانات لوحة التحكم...
-          </p>
+
+          <p>جاري تحميل بيانات لوحة التحكم...</p>
         </div>
       )}
+
+      {/* Error */}
 
       {!loading && error && (
         <div className="alert alert-danger">
           {error}
+
           <button
             className="btn btn-sm btn-outline-danger d-block mt-2"
             onClick={() => window.location.reload()}
@@ -235,8 +360,10 @@ function Dashboard() {
 
       {!loading && !error && (
         <>
-          <div className="row g-3 mb-4">
-            <div className="col-12 col-sm-6 col-xl-3">
+          {/* Statistics */}
+
+          <section className="dashboard-stat-grid mb-4">
+            <div>
               <StatCard
                 title="المواد الدراسية"
                 value={courses.length}
@@ -246,7 +373,7 @@ function Dashboard() {
               />
             </div>
 
-            <div className="col-12 col-sm-6 col-xl-3">
+            <div>
               <StatCard
                 title="محاضرات الأسبوع"
                 value={lectures.length}
@@ -256,7 +383,7 @@ function Dashboard() {
               />
             </div>
 
-            <div className="col-12 col-sm-6 col-xl-3">
+            <div>
               <StatCard
                 title="المهام المطلوبة"
                 value={pendingTasks}
@@ -266,7 +393,7 @@ function Dashboard() {
               />
             </div>
 
-            <div className="col-12 col-sm-6 col-xl-3">
+            <div>
               <StatCard
                 title="المهام المكتملة"
                 value={completedTasks}
@@ -275,157 +402,214 @@ function Dashboard() {
                 subtitle="تم إنجازها بنجاح"
               />
             </div>
-          </div>
+          </section>
 
-          {/* المواد الدراسية */}
-          <div className="card dashboard-card mb-4">
-            <div className="card-body">
-              <div className="d-flex justify-content-between align-items-center mb-4">
-                <h5 className="fw-bold mb-0">المواد الدراسية</h5>
-                <Link to="/courses" className="text-decoration-none">
-                  عرض كل المواد
-                </Link>
+          {/* Courses */}
+
+          <section className="dashboard-section mb-4">
+            <div className="dashboard-section-header">
+              <div>
+                <span className="dashboard-section-label">
+                  التعلم
+                </span>
+
+                <h5>المواد الدراسية</h5>
               </div>
 
-              {courses.length > 0 ? (
-                <div className="row g-3">
-                  {courses.slice(0, 6).map((subject) => (
-                    <div className="col-12 col-md-6 col-xl-4" key={subject._id}>
-                      <div className="border rounded-3 p-3 h-100">
-                        <div className="d-flex align-items-center gap-2 mb-2">
-                          <i className="bi bi-book fs-4 text-primary"></i>
-                          <h6 className="fw-bold mb-0">
-                            {subject.name}
-                          </h6>
-                        </div>
-                        <small className="text-secondary">
+              <Link
+                to="/courses"
+                className="dashboard-view-link"
+              >
+                عرض كل المواد
+                <i className="bi bi-arrow-left"></i>
+              </Link>
+            </div>
+
+            {courses.length > 0 ? (
+              <div className="row g-3">
+                {courses.slice(0, 6).map((subject) => (
+                  <div
+                    className="col-12 col-md-6 col-xl-4"
+                    key={subject._id}
+                  >
+                    <div className="dashboard-subject-card h-100">
+                      <div className="dashboard-subject-icon">
+                        <i className="bi bi-book-half"></i>
+                      </div>
+
+                      <div className="dashboard-subject-info">
+                        <h6>{subject.name}</h6>
+
+                        <span>
                           {subject.code || "بدون كود"}
-                        </small>
+                        </span>
+
                         {subject.instructor && (
-                          <p className="small text-secondary mt-2 mb-0">
+                          <p>
+                            <i className="bi bi-person"></i>
                             الدكتور: {subject.instructor}
                           </p>
                         )}
                       </div>
                     </div>
-                  ))}
-                </div>
-              ) : (
-                <div className="text-center py-4">
-                  <i className="bi bi-book fs-1 text-muted"></i>
-                  <p className="text-secondary mt-2 mb-0">
-                    لا توجد مواد دراسية متاحة لهذا الفصل حاليًا
-                  </p>
-                </div>
-              )}
-            </div>
-          </div>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="dashboard-empty">
+                <i className="bi bi-journal-x"></i>
+                <p>
+                  لا توجد مواد دراسية متاحة لهذا الفصل حاليًا
+                </p>
+              </div>
+            )}
+          </section>
+
+          {/* Lectures and Tasks */}
 
           <div className="row g-3">
+            {/* Upcoming Lectures */}
+
             <div className="col-12 col-xl-7">
-              <div className="card dashboard-card h-100">
-                <div className="card-body">
-                  <div className="d-flex justify-content-between align-items-center mb-4">
-                    <h5 className="fw-bold mb-0">المحاضرات القادمة</h5>
-                    <Link to="/schedule" className="text-decoration-none">
-                      عرض الجدول
-                    </Link>
+              <section className="dashboard-section h-100">
+                <div className="dashboard-section-header">
+                  <div>
+                    <span className="dashboard-section-label">
+                      جدولك الجامعي
+                    </span>
+
+                    <h5>المحاضرات القادمة</h5>
                   </div>
 
-                  {upcomingLectures.length > 0 ? (
-                    upcomingLectures.map((lecture) => (
-                      <div key={lecture._id}>
-                        <div className="lecture-item">
-                          <div className="lecture-time">
-                            {lecture.startTime}
-                          </div>
-                          <div className="flex-grow-1">
-                            <h6 className="fw-bold mb-1">
-                              {lecture.title}
-                            </h6>
-                            <small className="text-secondary">
-                              {arabicDays[lecture.day] || lecture.day}
-                              {" - "}
-                              {lecture.location}
-                            </small>
-                          </div>
-                          <span className="badge text-bg-primary">
-                            {lectureTypes[lecture.type] || "محاضرة"}
-                          </span>
-                        </div>
-                        <hr />
-                      </div>
-                    ))
-                  ) : (
-                    <div className="text-center py-5">
-                      <i className="bi bi-calendar-x fs-1 text-muted"></i>
-                      <p className="text-secondary mt-3 mb-0">
-                        لا توجد محاضرات قادمة
-                      </p>
-                    </div>
-                  )}
+                  <Link
+                    to="/schedule"
+                    className="dashboard-view-link"
+                  >
+                    عرض الجدول
+                    <i className="bi bi-arrow-left"></i>
+                  </Link>
                 </div>
-              </div>
+
+                {upcomingLectures.length > 0 ? (
+                  <div className="dashboard-list">
+                    {upcomingLectures.map((lecture) => (
+                      <div
+                        className="lecture-item"
+                        key={lecture._id}
+                      >
+                        <div className="lecture-time">
+                          {lecture.startTime || "--:--"}
+                        </div>
+
+                        <div className="flex-grow-1">
+                          <h6>
+                            {lecture.subject?.name ||
+                              lecture.title ||
+                              "محاضرة"}
+                          </h6>
+
+                          <small>
+                            <i className="bi bi-calendar3"></i>
+
+                            {arabicDays[lecture.day] ||
+                              lecture.day}
+
+                            {" - "}
+
+                            {lecture.location || "المكان غير محدد"}
+                          </small>
+                        </div>
+
+                        <span className="dashboard-type-badge">
+                          {lectureTypes[lecture.type] ||
+                            "محاضرة"}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="dashboard-empty">
+                    <i className="bi bi-calendar-x"></i>
+                    <p>لا توجد محاضرات قادمة</p>
+                  </div>
+                )}
+              </section>
             </div>
+
+            {/* Upcoming Tasks */}
 
             <div className="col-12 col-xl-5">
-              <div className="card dashboard-card h-100">
-                <div className="card-body">
-                  <div className="d-flex justify-content-between align-items-center mb-4">
-                    <h5 className="fw-bold mb-0">المهام القادمة</h5>
-                    <Link to="/tasks" className="text-decoration-none">
-                      عرض المهام
-                    </Link>
+              <section className="dashboard-section h-100">
+                <div className="dashboard-section-header">
+                  <div>
+                    <span className="dashboard-section-label">
+                      لا تفوّت مواعيدك
+                    </span>
+
+                    <h5>المهام القادمة</h5>
                   </div>
 
-                  {upcomingTasks.length > 0 ? (
-                    upcomingTasks.map((task) => (
-                      <div key={task._id}>
-                        <div className="task-item">
-                          <div className="flex-grow-1">
-                            <h6 className="fw-bold mb-1">
-                              {task.title}
-                            </h6>
-                            <small className="text-secondary">
-                              موعد التسليم: {formatDate(task.dueDate)}
-                            </small>
-                            {task.dueDate &&
-                              getDateValue(task.dueDate) < todayDate && (
-                                <small className="text-danger d-block mt-1">
-                                  مهمة متأخرة
-                                </small>
-                              )}
-                          </div>
-                          <span
-                            className={`badge text-bg-${priorityColors[task.priority] || "secondary"}`}
-                          >
-                            {priorityLabels[task.priority] || "عادي"}
-                          </span>
-                        </div>
-                        <hr />
-                      </div>
-                    ))
-                  ) : (
-                    <div className="text-center py-5">
-                      <i className="bi bi-check-circle fs-1 text-success"></i>
-                      <p className="text-secondary mt-3 mb-0">
-                        لا توجد مهام مطلوبة حاليًا
-                      </p>
-                    </div>
-                  )}
+                  <Link
+                    to="/tasks"
+                    className="dashboard-view-link"
+                  >
+                    عرض المهام
+                    <i className="bi bi-arrow-left"></i>
+                  </Link>
                 </div>
-              </div>
+
+                {upcomingTasks.length > 0 ? (
+                  <div className="dashboard-list">
+                    {upcomingTasks.map((task) => (
+                      <div
+                        className="task-item"
+                        key={task._id}
+                      >
+                        <div className="flex-grow-1">
+                          <h6>{task.title}</h6>
+
+                          <small>
+                            <i className="bi bi-clock"></i>
+                            موعد التسليم: {formatDate(task.dueDate)}
+                          </small>
+
+                          {task.dueDate &&
+                            getDateValue(task.dueDate) < todayDate && (
+                              <span className="dashboard-overdue">
+                                مهمة متأخرة
+                              </span>
+                            )}
+                        </div>
+
+                        <span
+                          className={`badge text-bg-${
+                            priorityColors[task.priority] ||
+                            "secondary"
+                          }`}
+                        >
+                          {priorityLabels[task.priority] || "عادي"}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="dashboard-empty">
+                    <i className="bi bi-check-circle"></i>
+                    <p>لا توجد مهام مطلوبة حاليًا</p>
+                  </div>
+                )}
+              </section>
             </div>
           </div>
 
-          <div className="row g-3 mt-1">
-            <div className="col-12 col-lg-6">
-              <TasksChart
-                completed={completedTasks}
-                pending={pendingTasks}
-              />
-            </div>
-          </div>
+          {/* Tasks Chart */}
+
+          <section className="dashboard-chart-section mt-4">
+            <TasksChart
+              completed={completedTasks}
+              pending={pendingTasks}
+            />
+          </section>
         </>
       )}
     </div>

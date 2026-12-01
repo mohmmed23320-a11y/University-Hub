@@ -9,6 +9,7 @@ import {
 import DashboardLayout from "./layouts/DashboardLayout";
 
 // Pages
+import LandingPage from "./Pages/LandingPage";
 import Dashboard from "./Pages/Dashboard";
 import Login from "./Pages/Login";
 import Register from "./Pages/Register";
@@ -27,9 +28,12 @@ import AdminRoute from "./components/AdminRoute";
 function App() {
   return (
     <Routes>
+      {/* Public Pages */}
+      <Route path="/" element={<LandingPage />} />
       <Route path="/login" element={<Login />} />
       <Route path="/register" element={<Register />} />
 
+      {/* Protected Student Pages */}
       <Route element={<ProtectedRoute />}>
         <Route
           path="/dashboard"
@@ -94,6 +98,7 @@ function App() {
           }
         />
 
+        {/* Admin Pages */}
         <Route element={<AdminRoute />}>
           <Route
             path="/admin"
@@ -115,14 +120,10 @@ function App() {
         </Route>
       </Route>
 
-      <Route
-        path="/"
-        element={<Navigate to="/dashboard" replace />}
-      />
-
+      {/* Unknown Routes */}
       <Route
         path="*"
-        element={<Navigate to="/dashboard" replace />}
+        element={<Navigate to="/" replace />}
       />
     </Routes>
   );

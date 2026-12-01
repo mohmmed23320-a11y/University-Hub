@@ -1,10 +1,21 @@
 
 import { useEffect, useMemo, useState } from "react";
+import { Link } from "react-router-dom";
 import api from "../services/api";
 import { useAuth } from "../context/AuthContext";
 
 function normalize(value) {
   return String(value || "").trim().toLowerCase();
+}
+
+function getSemesterLabel(semester) {
+  const semesters = {
+    First: "الترم الأول",
+    Second: "الترم الثاني",
+    Summer: "الترم الصيفي",
+  };
+
+  return semesters[semester] || semester || "غير محدد";
 }
 
 function Courses() {
@@ -19,14 +30,33 @@ function Courses() {
 
   // تحميل المواد من قاعدة البيانات
   const fetchSubjects = async () => {
-    setLoading(true);
-    setError("");
-
     try {
+      setLoading(true);
+      setError("");
+
       const response = await api.get("/subjects");
 
       const data = response.data.subjects;
+      console.log("========== COURSES DEBUG ==========");
 
+console.log(
+  "STUDENT DATA:",
+  JSON.stringify({
+    role: user?.role,
+    department: user?.department,
+    academicYear: user?.academicYear,
+    semester: user?.semester,
+  }, null, 2)
+);
+
+console.log(
+  "SUBJECTS FROM BACKEND:",
+  JSON.stringify(response.data.subjects, null, 2)
+);
+
+console.log("==================================");
+  
+      
       setSubjects(Array.isArray(data) ? data : []);
     } catch (err) {
       console.error("Subjects loading error:", err);
@@ -50,7 +80,7 @@ function Courses() {
     Boolean(user?.academicYear) &&
     Boolean(user?.semester);
 
-  // فلترة المواد حسب بيانات الطالب
+  // فلترة المواد حسب بيانات الطالب والبحث
   const visibleSubjects = useMemo(() => {
     let result = [...subjects];
 
@@ -88,12 +118,17 @@ function Courses() {
   }, [subjects, user, isAdmin, hasStudentInfo, search]);
 
   return (
-    <div className="container-fluid">
+    <div className="container-fluid courses-page">
 
-      {/* عنوان الصفحة */}
+      {/* Page Header */}
+
       <div className="d-flex justify-content-between align-items-center flex-wrap gap-3 mb-4">
         <div>
-          <h3 className="fw-bold mb-2">
+          <span className="text-primary small fw-bold">
+            بوابتك الجامعية
+          </span>
+
+          <h3 className="fw-bold mb-2 mt-1">
             المواد الدراسية
           </h3>
 
@@ -105,59 +140,60 @@ function Courses() {
         </div>
 
         {isAdmin && (
-          <a
-            href="/admin/subjects"
+          <Link
+            to="/admin/subjects"
             className="btn btn-primary"
           >
             <i className="bi bi-gear me-2"></i>
             إدارة المواد
-          </a>
+          </Link>
         )}
       </div>
 
-      {/* بيانات الطالب */}
+      {/* Student Information */}
+
       {!isAdmin && hasStudentInfo && (
         <div className="card border-0 shadow-sm mb-4">
           <div className="card-body">
             <div className="row g-3">
+
               <div className="col-md-4">
-                <small className="text-muted d-block">
+                <small className="text-muted d-block mb-1">
                   القسم
                 </small>
+
                 <strong>{user.department}</strong>
               </div>
 
               <div className="col-md-4">
-                <small className="text-muted d-block">
+                <small className="text-muted d-block mb-1">
                   السنة الدراسية
                 </small>
+
                 <strong>{user.academicYear}</strong>
               </div>
 
               <div className="col-md-4">
-                <small className="text-muted d-block">
+                <small className="text-muted d-block mb-1">
                   الفصل الدراسي
                 </small>
+
                 <strong>
-                  {user.semester === "First"
-                    ? "الترم الأول"
-                    : user.semester === "Second"
-                    ? "الترم الثاني"
-                    : user.semester === "Summer"
-                    ? "الترم الصيفي"
-                    : user.semester}
+                  {getSemesterLabel(user.semester)}
                 </strong>
               </div>
+
             </div>
           </div>
         </div>
       )}
 
-      {/* البحث */}
+      {/* Search */}
+
       <div className="card border-0 shadow-sm mb-4">
         <div className="card-body">
           <div className="input-group">
-            <span className="input-group-text bg-white">
+            <span className="input-group-text bg-body">
               <i className="bi bi-search"></i>
             </span>
 
@@ -168,28 +204,45 @@ function Courses() {
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
+
+            {search && (
+              <button
+                className="btn btn-outline-secondary"
+                type="button"
+                onClick={() => setSearch("")}
+                title="مسح البحث"
+              >
+                <i className="bi bi-x-lg"></i>
+              </button>
+            )}
           </div>
         </div>
       </div>
 
-      {/* رسائل الخطأ */}
+      {/* Error */}
+
       {error && (
-        <div className="alert alert-danger">
-          {error}
+        <div className="alert alert-danger d-flex justify-content-between align-items-center flex-wrap gap-2">
+          <span>{error}</span>
 
           <button
-            className="btn btn-sm btn-outline-danger ms-3"
+            className="btn btn-sm btn-outline-danger"
             onClick={fetchSubjects}
           >
+            <i className="bi bi-arrow-clockwise me-1"></i>
             إعادة المحاولة
           </button>
         </div>
       )}
 
-      {/* تحميل البيانات */}
+      {/* Loading */}
+
       {loading ? (
         <div className="text-center py-5">
-          <div className="spinner-border text-primary">
+          <div
+            className="spinner-border text-primary"
+            role="status"
+          >
             <span className="visually-hidden">
               جاري التحميل...
             </span>
@@ -201,25 +254,38 @@ function Courses() {
         </div>
       ) : (
         <>
+          {/* Missing Student Information */}
+
           {!isAdmin && !hasStudentInfo && (
             <div className="alert alert-warning">
-              بيانات القسم أو السنة الدراسية أو الترم غير مكتملة في حسابك.
-              يرجى تحديث بيانات الملف الشخصي حتى تظهر المواد المناسبة لك.
+              <i className="bi bi-exclamation-triangle me-2"></i>
+
+              بيانات القسم أو السنة الدراسية أو الترم غير
+              مكتملة في حسابك. يرجى تحديث بيانات الملف الشخصي
+              حتى تظهر المواد المناسبة لك.
             </div>
           )}
 
-          {/* عدد المواد */}
-          <div className="d-flex justify-content-between align-items-center mb-3">
-            <h5 className="fw-bold mb-0">
-              قائمة المواد
-            </h5>
+          {/* Subjects Header */}
 
-            <span className="badge bg-primary">
+          <div className="d-flex justify-content-between align-items-center mb-3">
+            <div>
+              <h5 className="fw-bold mb-1">
+                قائمة المواد
+              </h5>
+
+              <small className="text-muted">
+                المواد الدراسية المتاحة
+              </small>
+            </div>
+
+            <span className="badge bg-primary rounded-pill px-3 py-2">
               {visibleSubjects.length} مادة
             </span>
           </div>
 
-          {/* قائمة المواد */}
+          {/* Subjects Grid */}
+
           <div className="row g-4">
             {visibleSubjects.length > 0 ? (
               visibleSubjects.map((subject) => (
@@ -227,8 +293,10 @@ function Courses() {
                   className="col-12 col-md-6 col-xl-4"
                   key={subject._id}
                 >
-                  <div className="card border-0 shadow-sm h-100">
+                  <div className="card border-0 shadow-sm h-100 courses-subject-card">
                     <div className="card-body d-flex flex-column">
+
+                      {/* Card Header */}
 
                       <div className="d-flex align-items-start justify-content-between mb-3">
                         <div
@@ -241,14 +309,18 @@ function Courses() {
                           <i className="bi bi-book-half fs-4"></i>
                         </div>
 
-                        <span className="badge bg-light text-dark border">
-                          {subject.code}
+                        <span className="badge bg-body-secondary text-body border">
+                          {subject.code || "بدون كود"}
                         </span>
                       </div>
+
+                      {/* Subject Name */}
 
                       <h5 className="fw-bold mb-3">
                         {subject.name}
                       </h5>
+
+                      {/* Subject Details */}
 
                       <div className="text-muted small mb-2">
                         <i className="bi bi-person me-2"></i>
@@ -257,23 +329,17 @@ function Courses() {
 
                       <div className="text-muted small mb-2">
                         <i className="bi bi-building me-2"></i>
-                        القسم: {subject.department}
+                        القسم: {subject.department || "غير محدد"}
                       </div>
 
                       <div className="text-muted small mb-2">
                         <i className="bi bi-mortarboard me-2"></i>
-                        السنة: {subject.academicYear}
+                        السنة: {subject.academicYear || "غير محدد"}
                       </div>
 
                       <div className="text-muted small mb-3">
                         <i className="bi bi-calendar3 me-2"></i>
-                        {subject.semester === "First"
-                          ? "الترم الأول"
-                          : subject.semester === "Second"
-                          ? "الترم الثاني"
-                          : subject.semester === "Summer"
-                          ? "الترم الصيفي"
-                          : subject.semester || "غير محدد"}
+                        {getSemesterLabel(subject.semester)}
                       </div>
 
                       {subject.credits !== undefined && (
@@ -307,6 +373,15 @@ function Courses() {
                       ? "لم يتم العثور على مادة تطابق بحثك."
                       : "لا توجد مواد مسجلة تطابق بياناتك الدراسية حاليًا."}
                   </p>
+
+                  {search && (
+                    <button
+                      className="btn btn-outline-primary btn-sm"
+                      onClick={() => setSearch("")}
+                    >
+                      عرض جميع المواد
+                    </button>
+                  )}
                 </div>
               </div>
             )}

@@ -13,12 +13,12 @@ function TasksChart({ completed, pending }) {
     {
       name: "مهام مكتملة",
       value: completed,
-      color: "#198754",
+      color: "#38bdf8",
     },
     {
       name: "مهام متبقية",
       value: pending,
-      color: "#ffc107",
+      color: "#64748b",
     },
   ];
 
@@ -30,16 +30,24 @@ function TasksChart({ completed, pending }) {
       : 0;
 
   return (
-    <div className="card dashboard-card h-100">
+    <div className="card dashboard-card tasks-chart-card h-100">
       <div className="card-body">
+        <div className="dashboard-section-header">
+          <div>
+            <span className="dashboard-section-label">
+              إحصائياتك
+            </span>
+            <h5>مستوى إنجاز المهام</h5>
+          </div>
 
-        <h5 className="fw-bold mb-4">
-          مستوى إنجاز المهام
-        </h5>
+          <div className="chart-icon">
+            <i className="bi bi-pie-chart-fill"></i>
+          </div>
+        </div>
 
-        <div style={{ width: "100%", height: 280 }}>
+        <div className="tasks-chart-wrapper">
           {total > 0 ? (
-            <ResponsiveContainer>
+            <ResponsiveContainer width="100%" height="100%">
               <PieChart>
                 <Pie
                   data={data}
@@ -50,6 +58,7 @@ function TasksChart({ completed, pending }) {
                   innerRadius={65}
                   outerRadius={95}
                   paddingAngle={4}
+                  stroke="none"
                 >
                   {data.map((entry) => (
                     <Cell
@@ -59,27 +68,45 @@ function TasksChart({ completed, pending }) {
                   ))}
                 </Pie>
 
-                <Tooltip />
-                <Legend />
+                <Tooltip
+                  contentStyle={{
+                    backgroundColor: "var(--surface)",
+                    border: "1px solid var(--border-color)",
+                    borderRadius: "12px",
+                    color: "var(--text-primary)",
+                  }}
+                  itemStyle={{
+                    color: "var(--text-primary)",
+                  }}
+                  formatter={(value) => [
+                    value,
+                    "عدد المهام",
+                  ]}
+                />
+
+                <Legend
+                  verticalAlign="bottom"
+                  iconType="circle"
+                  formatter={(value) => (
+                    <span className="chart-legend-text">
+                      {value}
+                    </span>
+                  )}
+                />
               </PieChart>
             </ResponsiveContainer>
           ) : (
-            <div className="h-100 d-flex align-items-center justify-content-center text-secondary">
-              لا توجد مهام لعرضها
+            <div className="dashboard-empty">
+              <i className="bi bi-pie-chart"></i>
+              <p>لا توجد مهام لعرضها</p>
             </div>
           )}
         </div>
 
-        <div className="text-center mt-2">
-          <h3 className="fw-bold mb-1">
-            {completionRate}%
-          </h3>
-
-          <p className="text-secondary mb-0">
-            نسبة إنجاز المهام
-          </p>
+        <div className="chart-completion">
+          <h3>{completionRate}%</h3>
+          <p>نسبة إنجاز المهام</p>
         </div>
-
       </div>
     </div>
   );

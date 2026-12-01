@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
+import "./AuthPages.css";
 
 function Login() {
   const navigate = useNavigate();
@@ -46,7 +47,6 @@ function Login() {
       } else {
         navigate("/dashboard", { replace: true });
       }
-
     } catch (err) {
       setError(
         err.response?.data?.message ||
@@ -58,85 +58,147 @@ function Login() {
   };
 
   return (
-    <div className="auth-page">
-      <div className="auth-card">
+    <main className="auth-modern-page" dir="rtl">
+      <div className="auth-background-glow glow-one"></div>
+      <div className="auth-background-glow glow-two"></div>
+      <div className="auth-grid-pattern"></div>
 
-        <div className="text-center mb-4">
-          <div className="auth-logo">
-            <i className="bi bi-mortarboard-fill"></i>
+      <Link to="/" className="auth-home-link">
+        <i className="bi bi-arrow-right"></i>
+        العودة للرئيسية
+      </Link>
+
+      <div className="auth-modern-container">
+        <section className="auth-modern-card">
+          <div className="auth-modern-brand">
+            <div className="auth-modern-logo">
+              <i className="bi bi-mortarboard-fill"></i>
+            </div>
+
+            <div>
+              <h2>UNIVERSITY <span>HUB</span></h2>
+              <p>بوابتك الجامعية</p>
+            </div>
           </div>
 
-          <h3 className="fw-bold mt-3">
-            مرحباً بعودتك
-          </h3>
-
-          <p className="text-secondary">
-            سجل دخولك لمتابعة رحلتك الجامعية
-          </p>
-        </div>
-
-        {error && (
-          <div className="alert alert-danger">
-            {error}
+          <div className="auth-modern-heading">
+            <span className="auth-eyebrow">مرحباً بعودتك</span>
+            <h1>سجل دخولك <span>الآن</span></h1>
+            <p>سجل دخولك لمتابعة رحلتك الجامعية وإدارة دراستك.</p>
           </div>
-        )}
 
-        <form onSubmit={handleSubmit}>
-          <div className="mb-3">
-            <label className="form-label">
-              البريد الإلكتروني
-            </label>
+          {error && (
+            <div className="auth-modern-error">
+              <i className="bi bi-exclamation-circle"></i>
+              {error}
+            </div>
+          )}
 
-            <input
-              type="email"
-              name="email"
-              className="form-control auth-input"
-              placeholder="example@email.com"
-              value={formData.email}
-              onChange={handleChange}
+          <form onSubmit={handleSubmit}>
+            <div className="auth-modern-field">
+              <label htmlFor="login-email">البريد الإلكتروني</label>
+
+              <div className="auth-modern-input-wrap">
+                <i className="bi bi-envelope"></i>
+                <input
+                  id="login-email"
+                  type="email"
+                  name="email"
+                  placeholder="example@email.com"
+                  value={formData.email}
+                  onChange={handleChange}
+                  disabled={loading}
+                  autoComplete="email"
+                />
+              </div>
+            </div>
+
+            <div className="auth-modern-field">
+              <label htmlFor="login-password">كلمة المرور</label>
+
+              <div className="auth-modern-input-wrap">
+                <i className="bi bi-lock"></i>
+                <input
+                  id="login-password"
+                  type="password"
+                  name="password"
+                  placeholder="أدخل كلمة المرور"
+                  value={formData.password}
+                  onChange={handleChange}
+                  disabled={loading}
+                  autoComplete="current-password"
+                />
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              className="auth-modern-submit"
               disabled={loading}
-            />
-          </div>
+            >
+              {loading ? (
+                <>
+                  <span className="auth-spinner"></span>
+                  جاري تسجيل الدخول...
+                </>
+              ) : (
+                <>
+                  تسجيل الدخول
+                  <i className="bi bi-arrow-left"></i>
+                </>
+              )}
+            </button>
+          </form>
 
-          <div className="mb-4">
-            <label className="form-label">
-              كلمة المرور
-            </label>
-
-            <input
-              type="password"
-              name="password"
-              className="form-control auth-input"
-              placeholder="أدخل كلمة المرور"
-              value={formData.password}
-              onChange={handleChange}
-              disabled={loading}
-            />
-          </div>
-
-          <button
-            type="submit"
-            className="btn btn-primary w-100 auth-button"
-            disabled={loading}
-          >
-            {loading
-              ? "جاري تسجيل الدخول..."
-              : "تسجيل الدخول"}
-          </button>
-        </form>
-
-        <div className="text-center mt-4">
-          <span className="text-secondary">
+          <div className="auth-modern-switch">
             ليس لديك حساب؟
-          </span>
+            <Link to="/register">أنشئ حساباً جديداً</Link>
+          </div>
 
-          <Link to="/register" className="auth-link me-1">
-            إنشاء حساب جديد
-          </Link>
-        </div>
+          <div className="auth-modern-divider">
+            <span>UNIVERSITY HUB</span>
+          </div>
+        </section>
 
+        <aside className="auth-modern-side">
+          <div className="auth-side-icon">
+            <i className="bi bi-mortarboard"></i>
+          </div>
+
+          <span className="auth-eyebrow">YOUR UNIVERSITY LIFE</span>
+
+          <h2>
+            رحلتك الجامعية
+            <br />
+            تبدأ <span>من هنا</span>
+          </h2>
+
+          <p>
+            كل أدواتك الأكاديمية في مكان واحد.
+            نظم وقتك، تابع محاضراتك، وحقق أهدافك الدراسية.
+          </p>
+
+          <div className="auth-side-features">
+            <div>
+              <i className="bi bi-check-circle-fill"></i>
+              <span>نظم موادك ومحاضراتك</span>
+            </div>
+            <div>
+              <i className="bi bi-check-circle-fill"></i>
+              <span>تابع مهامك وإنجازاتك</span>
+            </div>
+            <div>
+              <i className="bi bi-check-circle-fill"></i>
+              <span>كل تفاصيل دراستك في مكان واحد</span>
+            </div>
+          </div>
+        </aside>
       </div>
-    </div>
+
+      <footer className="auth-modern-footer">
+        © {new Date().getFullYear()} University Hub. جميع الحقوق محفوظة.
+      </footer>
+    </main>
   );
 }
 

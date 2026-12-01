@@ -1,38 +1,25 @@
 
 function StatCard({ title, value, icon, color, subtitle }) {
   return (
-    <div className="card stat-card h-100">
+    <div className={`card stat-card stat-card-${color} h-100`}>
       <div className="card-body">
+        <div className="stat-card-content">
+          <div className="stat-card-info">
+            <p className="stat-card-title">{title}</p>
 
-        <div className="d-flex justify-content-between align-items-center">
+            <h3 className="stat-card-value">{value}</h3>
 
-          {/* Card Information */}
-
-          <div>
-            <p className="text-secondary mb-2">
-              {title}
-            </p>
-
-            <h3 className="fw-bold mb-2">
-              {value}
-            </h3>
-
-            <small className="text-secondary">
+            <small className="stat-card-subtitle">
               {subtitle}
             </small>
           </div>
 
-          {/* Card Icon */}
-
-          <div className={`stat-icon ${color}`}>
-            <i
-              className={`bi ${icon}`}
-              aria-hidden="true"
-            ></i>
+          <div className="stat-icon">
+            <i className={`bi ${icon}`} aria-hidden="true"></i>
           </div>
-
         </div>
 
+        <div className="stat-card-bottom-line"></div>
       </div>
     </div>
   );
