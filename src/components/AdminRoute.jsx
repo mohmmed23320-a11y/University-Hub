@@ -19,8 +19,14 @@ function AdminRoute() {
     return <Navigate to="/login" replace />;
   }
 
-  if (user?.role !== "admin") {
-    return <Navigate to="/" replace />;
+  const allowedRoles = [
+    "admin",
+    "super_admin",
+    "department_admin",
+  ];
+
+  if (!allowedRoles.includes(user?.role)) {
+    return <Navigate to="/unauthorized" replace />;
   }
 
   return <Outlet />;
