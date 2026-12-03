@@ -4,7 +4,8 @@ import { Link } from "react-router-dom";
 import api from "../services/api";
 import { useAuth } from "../context/AuthContext";
 
-function normalize(value) {
+// توحيد النصوص لأغراض البحث فقط
+function normalizeSearch(value) {
   return String(value || "").trim().toLowerCase();
 }
 
@@ -28,7 +29,7 @@ function Courses() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
-  // تحميل المواد من قاعدة البيانات
+  // تحميل المواد من الباك إند
   const fetchSubjects = async () => {
     try {
       setLoading(true);
@@ -37,26 +38,7 @@ function Courses() {
       const response = await api.get("/subjects");
 
       const data = response.data.subjects;
-      console.log("========== COURSES DEBUG ==========");
 
-console.log(
-  "STUDENT DATA:",
-  JSON.stringify({
-    role: user?.role,
-    department: user?.department,
-    academicYear: user?.academicYear,
-    semester: user?.semester,
-  }, null, 2)
-);
-
-console.log(
-  "SUBJECTS FROM BACKEND:",
-  JSON.stringify(response.data.subjects, null, 2)
-);
-
-console.log("==================================");
-  
-      
       setSubjects(Array.isArray(data) ? data : []);
     } catch (err) {
       console.error("Subjects loading error:", err);
@@ -80,42 +62,23 @@ console.log("==================================");
     Boolean(user?.academicYear) &&
     Boolean(user?.semester);
 
-  // فلترة المواد حسب بيانات الطالب والبحث
+  // البحث فقط، لأن الباك إند مسؤول عن فلترة مواد الطالب
   const visibleSubjects = useMemo(() => {
-    let result = [...subjects];
+    const searchValue = normalizeSearch(search);
 
-    if (!isAdmin) {
-      if (!hasStudentInfo) {
-        return [];
-      }
-
-      result = result.filter((subject) => {
-        return (
-          normalize(subject.department) ===
-            normalize(user.department) &&
-          normalize(subject.academicYear) ===
-            normalize(user.academicYear) &&
-          normalize(subject.semester) ===
-            normalize(user.semester)
-        );
-      });
+    if (!searchValue) {
+      return subjects;
     }
 
-    const searchValue = normalize(search);
-
-    if (searchValue) {
-      result = result.filter((subject) => {
-        return (
-          normalize(subject.name).includes(searchValue) ||
-          normalize(subject.code).includes(searchValue) ||
-          normalize(subject.instructor).includes(searchValue) ||
-          normalize(subject.department).includes(searchValue)
-        );
-      });
-    }
-
-    return result;
-  }, [subjects, user, isAdmin, hasStudentInfo, search]);
+    return subjects.filter((subject) => {
+      return (
+        normalizeSearch(subject.name).includes(searchValue) ||
+        normalizeSearch(subject.code).includes(searchValue) ||
+        normalizeSearch(subject.instructor).includes(searchValue) ||
+        normalizeSearch(subject.department).includes(searchValue)
+      );
+    });
+  }, [subjects, search]);
 
   return (
     <div className="container-fluid courses-page">

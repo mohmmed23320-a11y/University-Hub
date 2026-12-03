@@ -2,171 +2,180 @@
 import { NavLink } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 
-function Sidebar({ isOpen, onClose }) {
-  const { user } = useAuth();
+function Sidebar({ isOpen, closeSidebar }) {
+  const { user, logout } = useAuth();
 
-  const isAdmin = user?.role === "admin";
+  const role = user?.role;
 
-  const getLinkClass = ({ isActive }) =>
-    `sidebar-link ${isActive ? "active" : ""}`;
+  const isStudent = role === "student";
+  const isSuperAdmin = role === "super_admin";
+  const isAdmin = [
+    "admin",
+    "department_admin",
+    "super_admin",
+  ].includes(role);
+
+  const linkClass = ({ isActive }) =>
+    `nav-link d-flex align-items-center gap-2 rounded-3 px-3 py-2 mb-2 ${
+      isActive
+        ? "active bg-primary text-white"
+        : "text-light"
+    }`;
 
   return (
     <>
-      {/* Sidebar Overlay */}
       {isOpen && (
         <div
-          className="sidebar-overlay d-lg-none"
-          onClick={onClose}
-        ></div>
+          className="sidebar-overlay"
+          onClick={closeSidebar}
+        />
       )}
 
-      {/* Sidebar */}
-      <aside className={`sidebar ${isOpen ? "show" : ""}`}>
-
-        {/* Brand */}
-        <div className="sidebar-brand">
-          <div className="brand-icon">
-            <i className="bi bi-mortarboard-fill"></i>
-          </div>
-
-          <div>
-            <h4>University Hub</h4>
-            <small>بوابتك الجامعية</small>
-          </div>
+      <aside
+        className={`sidebar bg-dark text-white ${
+          isOpen ? "sidebar-open" : ""
+        }`}
+        dir="rtl"
+      >
+        <div className="p-4 border-bottom border-secondary">
+          <h4 className="fw-bold mb-1 text-info">
+            University Hub
+          </h4>
+          <small className="text-secondary">
+            بوابتك الجامعية
+          </small>
         </div>
 
-        {/* Main Menu */}
-        <div className="sidebar-section">
-          <span className="sidebar-title">
-            القائمة الرئيسية
-          </span>
+        <div className="p-3">
+          <div className="mb-4 px-2">
+            <div className="fw-semibold">
+              {user?.name || "المستخدم"}
+            </div>
+
+            <small className="text-info">
+              {isSuperAdmin
+                ? "Super Admin"
+                : role === "department_admin"
+                ? "Department Admin"
+                : isStudent
+                ? "Student"
+                : "Admin"}
+            </small>
+          </div>
 
           <nav className="nav flex-column">
-            <NavLink
-              to="/dashboard"
-              className={getLinkClass}
-              onClick={onClose}
-            >
-              <i className="bi bi-grid"></i>
-              <span>الرئيسية</span>
-            </NavLink>
+            {isStudent && (
+              <>
+                <NavLink
+                  to="/dashboard"
+                  className={linkClass}
+                  onClick={closeSidebar}
+                >
+                  <i className="bi bi-grid" />
+                  لوحة الطالب
+                </NavLink>
 
-            <NavLink
-              to="/schedule"
-              className={getLinkClass}
-              onClick={onClose}
-            >
-              <i className="bi bi-calendar-week"></i>
-              <span>جدولي الجامعي</span>
-            </NavLink>
+                <NavLink
+                  to="/courses"
+                  className={linkClass}
+                  onClick={closeSidebar}
+                >
+                  <i className="bi bi-book" />
+                  المواد الدراسية
+                </NavLink>
 
-            <NavLink
-              to="/courses"
-              className={getLinkClass}
-              onClick={onClose}
-            >
-              <i className="bi bi-book"></i>
-              <span>المواد الدراسية</span>
-            </NavLink>
+                <NavLink
+                  to="/schedule"
+                  className={linkClass}
+                  onClick={closeSidebar}
+                >
+                  <i className="bi bi-calendar3" />
+                  الجدول الدراسي
+                </NavLink>
 
-            <NavLink
-              to="/tasks"
-              className={getLinkClass}
-              onClick={onClose}
-            >
-              <i className="bi bi-clipboard-check"></i>
-              <span>المهام والواجبات</span>
-            </NavLink>
-          </nav>
-        </div>
+                <NavLink
+                  to="/tasks"
+                  className={linkClass}
+                  onClick={closeSidebar}
+                >
+                  <i className="bi bi-list-task" />
+                  المهام
+                </NavLink>
+              </>
+            )}
 
-        {/* Account Menu */}
-        <div className="sidebar-section">
-          <span className="sidebar-title">
-            الحساب
-          </span>
+            {isAdmin && (
+              <>
+                <NavLink
+                  to="/admin"
+                  className={linkClass}
+                  onClick={closeSidebar}
+                >
+                  <i className="bi bi-speedometer2" />
+                  لوحة التحكم
+                </NavLink>
 
-          <nav className="nav flex-column">
+                {isSuperAdmin && (
+                  <NavLink
+                    to="/admin/students"
+                    className={linkClass}
+                    onClick={closeSidebar}
+                  >
+                    <i className="bi bi-people" />
+                    إدارة الطلاب
+                  </NavLink>
+                )}
+
+                <NavLink
+                  to="/admin/subjects"
+                  className={linkClass}
+                  onClick={closeSidebar}
+                >
+                  <i className="bi bi-journal-bookmark" />
+                  إدارة المواد
+                </NavLink>
+
+                <NavLink
+                  to="/admin/schedule"
+                  className={linkClass}
+                  onClick={closeSidebar}
+                >
+                  <i className="bi bi-calendar-week" />
+                  إدارة الجداول
+                </NavLink>
+              </>
+            )}
+
+            <hr className="border-secondary" />
+
             <NavLink
               to="/profile"
-              className={getLinkClass}
-              onClick={onClose}
+              className={linkClass}
+              onClick={closeSidebar}
             >
-              <i className="bi bi-person"></i>
-              <span>الملف الشخصي</span>
-            </NavLink>
-
-            <NavLink
-              to="/settings"
-              className={getLinkClass}
-              onClick={onClose}
-            >
-              <i className="bi bi-gear"></i>
-              <span>الإعدادات</span>
+              <i className="bi bi-person" />
+              الملف الشخصي
             </NavLink>
 
             <NavLink
               to="/notifications"
-              className={getLinkClass}
-              onClick={onClose}
+              className={linkClass}
+              onClick={closeSidebar}
             >
-              <i className="bi bi-bell"></i>
-              <span>الإشعارات</span>
+              <i className="bi bi-bell" />
+              الإشعارات
+            </NavLink>
+
+            <NavLink
+              to="/settings"
+              className={linkClass}
+              onClick={closeSidebar}
+            >
+              <i className="bi bi-gear" />
+              الإعدادات
             </NavLink>
           </nav>
         </div>
-
-        {/* Admin Menu */}
-        {isAdmin && (
-          <div className="sidebar-section">
-            <span className="sidebar-title">
-              إدارة النظام
-            </span>
-
-            <nav className="nav flex-column">
-              <NavLink
-                to="/admin"
-                end
-                className={getLinkClass}
-                onClick={onClose}
-              >
-                <i className="bi bi-speedometer2"></i>
-                <span>لوحة تحكم الأدمن</span>
-              </NavLink>
-
-              <NavLink
-                to="/admin/subjects"
-                className={getLinkClass}
-                onClick={onClose}
-              >
-                <i className="bi bi-journal-bookmark"></i>
-                <span>إدارة المواد</span>
-              </NavLink>
-
-              <NavLink
-                to="/schedule"
-                className={getLinkClass}
-                onClick={onClose}
-              >
-                <i className="bi bi-calendar-plus"></i>
-                <span>إدارة المحاضرات</span>
-              </NavLink>
-            </nav>
-          </div>
-        )}
-
-        {/* Sidebar Footer */}
-        <div className="sidebar-footer">
-          <div className="help-icon">
-            <i className="bi bi-headset"></i>
-          </div>
-
-          <div>
-            <strong>تحتاج مساعدة؟</strong>
-            <p>نحن هنا لمساعدتك</p>
-          </div>
-        </div>
-
       </aside>
     </>
   );

@@ -42,11 +42,17 @@ function Login() {
         formData.password
       );
 
-      if (user.role === "admin") {
+      // Redirect According To User Role
+      if (
+        ["super_admin", "department_admin", "admin"].includes(
+          user.role
+        )
+      ) {
         navigate("/admin", { replace: true });
       } else {
         navigate("/dashboard", { replace: true });
       }
+
     } catch (err) {
       setError(
         err.response?.data?.message ||

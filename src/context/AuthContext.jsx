@@ -15,7 +15,6 @@ import {
 const AuthContext = createContext();
 
 export function AuthProvider({ children }) {
-  // Restore User From Local Storage
   const [user, setUser] = useState(() => {
     try {
       const savedUser = localStorage.getItem("user");
@@ -27,6 +26,14 @@ export function AuthProvider({ children }) {
 
   const [loading, setLoading] = useState(true);
 
+  // Save user data in one place
+  const saveUser = (userData) => {
+    if (!userData) return;
+
+    localStorage.setItem("user", JSON.stringify(userData));
+    setUser(userData);
+  };
+
   // Login
   const login = async (email, password) => {
     const data = await loginUser({
@@ -34,28 +41,24 @@ export function AuthProvider({ children }) {
       password,
     });
 
-    const { token, user } = data;
+    const { token, user: userData } = data;
 
     localStorage.setItem("token", token);
-    localStorage.setItem("user", JSON.stringify(user));
+    saveUser(userData);
 
-    setUser(user);
-
-    return user;
+    return userData;
   };
 
   // Register
   const register = async (userData) => {
     const data = await registerUser(userData);
 
-    const { token, user } = data;
+    const { token, user: registeredUser } = data;
 
     localStorage.setItem("token", token);
-    localStorage.setItem("user", JSON.stringify(user));
+    saveUser(registeredUser);
 
-    setUser(user);
-
-    return user;
+    return registeredUser;
   };
 
   // Get Current User
@@ -75,8 +78,7 @@ export function AuthProvider({ children }) {
         throw new Error("User data not found");
       }
 
-      localStorage.setItem("user", JSON.stringify(currentUser));
-      setUser(currentUser);
+      saveUser(currentUser);
 
       return currentUser;
     } catch (error) {
@@ -85,7 +87,7 @@ export function AuthProvider({ children }) {
     }
   };
 
-  // Restore Session When App Starts
+  // Restore Session
   useEffect(() => {
     const restoreSession = async () => {
       try {
@@ -118,11 +120,9 @@ export function AuthProvider({ children }) {
       ...updatedData,
     };
 
-    localStorage.setItem("user", JSON.stringify(newUser));
-    setUser(newUser);
+    saveUser(newUser);
   };
 
-  // Authentication Status
   const isAuthenticated =
     !!user && !!localStorage.getItem("token");
 
@@ -130,6 +130,8 @@ export function AuthProvider({ children }) {
     <AuthContext.Provider
       value={{
         user,
+        role: user?.role || "student",
+        managedDepartment: user?.managedDepartment || "",
         login,
         register,
         logout,
@@ -144,7 +146,6 @@ export function AuthProvider({ children }) {
   );
 }
 
-// Custom Hook
 export function useAuth() {
   return useContext(AuthContext);
 }

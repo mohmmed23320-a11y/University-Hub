@@ -1,15 +1,13 @@
 
-import {
-  Routes,
-  Route,
-  Navigate
-} from "react-router-dom";
+import { Routes, Route, Navigate } from "react-router-dom";
 
-// Layout
 import DashboardLayout from "./layouts/DashboardLayout";
 
+// Components
+import ProtectedRoute from "./components/ProtectedRoute";
+import AdminRoute from "./components/AdminRoute";
+
 // Pages
-import LandingPage from "./Pages/LandingPage";
 import Dashboard from "./Pages/Dashboard";
 import Login from "./Pages/Login";
 import Register from "./Pages/Register";
@@ -20,110 +18,83 @@ import Profile from "./Pages/Profile";
 import Settings from "./Pages/Settings";
 import Notifications from "./Pages/Notifications";
 import AdminSubjects from "./Pages/AdminSubjects";
-
-// Components
-import ProtectedRoute from "./components/ProtectedRoute";
-import AdminRoute from "./components/AdminRoute";
+import AdminDashboard from "./Pages/AdminDashboard";
+import AdminStudents from "./Pages/AdminStudents";
+import Unauthorized from "./Pages/Unauthorized";
 
 function App() {
   return (
     <Routes>
-      {/* Public Pages */}
-      <Route path="/" element={<LandingPage />} />
+      {/* Public Routes */}
       <Route path="/login" element={<Login />} />
       <Route path="/register" element={<Register />} />
+      <Route path="/unauthorized" element={<Unauthorized />} />
 
-      {/* Protected Student Pages */}
+      {/* Protected Routes */}
       <Route element={<ProtectedRoute />}>
         <Route
           path="/dashboard"
-          element={
-            <DashboardLayout>
-              <Dashboard />
-            </DashboardLayout>
-          }
+          element={<DashboardLayout><Dashboard /></DashboardLayout>}
         />
 
         <Route
           path="/courses"
-          element={
-            <DashboardLayout>
-              <Courses />
-            </DashboardLayout>
-          }
+          element={<DashboardLayout><Courses /></DashboardLayout>}
         />
 
         <Route
           path="/schedule"
-          element={
-            <DashboardLayout>
-              <Schedule />
-            </DashboardLayout>
-          }
+          element={<DashboardLayout><Schedule /></DashboardLayout>}
         />
 
         <Route
           path="/tasks"
-          element={
-            <DashboardLayout>
-              <Tasks />
-            </DashboardLayout>
-          }
+          element={<DashboardLayout><Tasks /></DashboardLayout>}
         />
 
         <Route
           path="/profile"
-          element={
-            <DashboardLayout>
-              <Profile />
-            </DashboardLayout>
-          }
+          element={<DashboardLayout><Profile /></DashboardLayout>}
         />
 
         <Route
           path="/settings"
-          element={
-            <DashboardLayout>
-              <Settings />
-            </DashboardLayout>
-          }
+          element={<DashboardLayout><Settings /></DashboardLayout>}
         />
 
         <Route
           path="/notifications"
-          element={
-            <DashboardLayout>
-              <Notifications />
-            </DashboardLayout>
-          }
+          element={<DashboardLayout><Notifications /></DashboardLayout>}
         />
 
-        {/* Admin Pages */}
+        {/* Admin Routes */}
         <Route element={<AdminRoute />}>
           <Route
             path="/admin"
-            element={
-              <DashboardLayout>
-                <Dashboard />
-              </DashboardLayout>
-            }
+            element={<DashboardLayout><AdminDashboard /></DashboardLayout>}
           />
 
           <Route
             path="/admin/subjects"
-            element={
-              <DashboardLayout>
-                <AdminSubjects />
-              </DashboardLayout>
-            }
+            element={<DashboardLayout><AdminSubjects /></DashboardLayout>}
+          />
+
+          <Route
+            path="/admin/students"
+            element={<DashboardLayout><AdminStudents /></DashboardLayout>}
           />
         </Route>
       </Route>
 
-      {/* Unknown Routes */}
+      {/* Default Routes */}
+      <Route
+        path="/"
+        element={<Navigate to="/dashboard" replace />}
+      />
+
       <Route
         path="*"
-        element={<Navigate to="/" replace />}
+        element={<Navigate to="/dashboard" replace />}
       />
     </Routes>
   );

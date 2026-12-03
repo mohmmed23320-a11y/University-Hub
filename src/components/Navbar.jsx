@@ -32,6 +32,20 @@ function Navbar({ onToggleSidebar }) {
   const profileRef = useRef(null);
   const notificationsRef = useRef(null);
 
+  // تحديد نوع الحساب
+  const roleLabels = {
+    student: "طالب جامعي",
+    department_admin: "مسؤول القسم",
+    super_admin: "مدير النظام",
+    admin: "مدير النظام",
+  };
+
+  const userRole = user?.role || "student";
+  const roleLabel = roleLabels[userRole] || "مستخدم";
+
+  const department =
+    user?.managedDepartment || user?.department || "";
+
   // عناوين الصفحات
   const pageTitles = {
     "/dashboard": "لوحة التحكم",
@@ -41,6 +55,9 @@ function Navbar({ onToggleSidebar }) {
     "/profile": "الملف الشخصي",
     "/settings": "الإعدادات",
     "/notifications": "الإشعارات",
+    "/admin": "لوحة الإدارة",
+    "/admin/subjects": "إدارة المواد",
+    "/admin/schedule": "إدارة المحاضرات",
   };
 
   const currentTitle =
@@ -238,7 +255,6 @@ function Navbar({ onToggleSidebar }) {
           {showNotifications && (
             <div className="notifications-dropdown">
 
-              {/* Header */}
               <div className="notifications-dropdown-header">
                 <div>
                   <h6>الإشعارات</h6>
@@ -253,7 +269,6 @@ function Navbar({ onToggleSidebar }) {
                 </span>
               </div>
 
-              {/* Notifications List */}
               <div className="notifications-dropdown-list">
 
                 {recentNotifications.length > 0 ? (
@@ -313,21 +328,18 @@ function Navbar({ onToggleSidebar }) {
                 ) : (
                   <div className="notifications-empty">
                     <i className="bi bi-bell-slash"></i>
-
                     <p>لا توجد إشعارات حاليًا</p>
                   </div>
                 )}
 
               </div>
 
-              {/* Footer */}
               <Link
                 to="/notifications"
                 className="notifications-dropdown-footer"
                 onClick={() => setShowNotifications(false)}
               >
                 عرض كل الإشعارات
-
                 <i className="bi bi-arrow-left"></i>
               </Link>
 
@@ -359,7 +371,13 @@ function Navbar({ onToggleSidebar }) {
 
             <div className="user-info d-none d-sm-flex">
               <strong>{user?.name || "مستخدم"}</strong>
-              <small>طالب جامعي</small>
+
+              <small>
+                {roleLabel}
+                {userRole === "department_admin" && department
+                  ? ` - ${department}`
+                  : ""}
+              </small>
             </div>
 
             <i className="bi bi-chevron-down user-arrow"></i>
