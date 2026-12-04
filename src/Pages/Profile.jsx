@@ -6,6 +6,20 @@ import { updateProfile } from "../services/authService";
 function Profile() {
   const { user, updateUser } = useAuth();
 
+  const isStudent = user?.role === "student";
+
+  const roleLabels = {
+    super_admin: "السوبر أدمن",
+    department_admin: "أدمن القسم",
+    student: "طالب جامعي",
+  };
+
+  const semesterLabels = {
+    First: "الترم الأول",
+    Second: "الترم الثاني",
+    Summer: "الترم الصيفي",
+  };
+
   const [formData, setFormData] = useState({
     name: user?.name || "",
     department: user?.department || "",
@@ -41,12 +55,18 @@ function Profile() {
       setSaving(true);
       setMessage("");
 
-      const response = await updateProfile({
+      const profileData = {
         name: formData.name.trim(),
-        department: formData.department.trim(),
-        academicYear: formData.academicYear,
-        semester: formData.semester,
-      });
+      };
+
+      // Only students can update academic information.
+      if (isStudent) {
+        profileData.department = formData.department.trim();
+        profileData.academicYear = formData.academicYear;
+        profileData.semester = formData.semester;
+      }
+
+      const response = await updateProfile(profileData);
 
       const updatedUser = response.user;
 
@@ -80,12 +100,6 @@ function Profile() {
     }
   };
 
-  const semesterLabels = {
-    First: "الترم الأول",
-    Second: "الترم الثاني",
-    Summer: "الترم الصيفي",
-  };
-
   return (
     <div className="container-fluid">
 
@@ -109,7 +123,7 @@ function Profile() {
               </div>
 
               <h5 className="fw-bold">
-                {user?.name || "طالب"}
+                {user?.name || "مستخدم"}
               </h5>
 
               <p className="text-muted">
@@ -117,9 +131,7 @@ function Profile() {
               </p>
 
               <span className="badge text-bg-primary">
-                {user?.role === "admin"
-                  ? "مدير النظام"
-                  : "طالب جامعي"}
+                {roleLabels[user?.role] || "مستخدم"}
               </span>
 
               <hr />
@@ -163,6 +175,8 @@ function Profile() {
 
                 <div className="row g-3">
 
+                  {/* Name */}
+
                   <div className="col-md-6">
                     <label className="form-label">
                       الاسم بالكامل
@@ -178,6 +192,8 @@ function Profile() {
                       disabled={saving}
                     />
                   </div>
+
+                  {/* Email */}
 
                   <div className="col-md-6">
                     <label className="form-label">
@@ -196,81 +212,98 @@ function Profile() {
                     </small>
                   </div>
 
-                  <div className="col-md-6">
-                    <label className="form-label">
-                      القسم الدراسي
-                    </label>
+                  {/* Student Academic Information */}
 
-                    <input
-                      type="text"
-                      name="department"
-                      className="form-control"
-                      value={formData.department}
-                      onChange={handleChange}
-                      disabled={saving}
-                      placeholder="أدخل القسم الدراسي"
-                    />
-                  </div>
+                  {isStudent && (
+                    <>
+                      <div className="col-md-6">
+                        <label className="form-label">
+                          القسم الدراسي
+                        </label>
 
-                  <div className="col-md-6">
-                    <label className="form-label">
-                      السنة الدراسية
-                    </label>
+                        <input
+                          type="text"
+                          name="department"
+                          className="form-control"
+                          value={formData.department}
+                          onChange={handleChange}
+                          disabled={saving}
+                          placeholder="أدخل القسم الدراسي"
+                        />
+                      </div>
 
-                    <select
-                      name="academicYear"
-                      className="form-select"
-                      value={formData.academicYear}
-                      onChange={handleChange}
-                      disabled={saving}
-                    >
-                      <option value="">
-                        اختر السنة الدراسية
-                      </option>
+                      <div className="col-md-6">
+                        <label className="form-label">
+                          السنة الدراسية
+                        </label>
 
-                      <option value="First Year">
-                        الفرقة الأولى
-                      </option>
+                        <select
+                          name="academicYear"
+                          className="form-select"
+                          value={formData.academicYear}
+                          onChange={handleChange}
+                          disabled={saving}
+                        >
+                          <option value="">
+                            اختر السنة الدراسية
+                          </option>
 
-                      <option value="Second Year">
-                        الفرقة الثانية
-                      </option>
+                          <option value="First Year">
+                            الفرقة الأولى
+                          </option>
 
-                      <option value="Third Year">
-                        الفرقة الثالثة
-                      </option>
+                          <option value="Second Year">
+                            الفرقة الثانية
+                          </option>
 
-                      <option value="Fourth Year">
-                        الفرقة الرابعة
-                      </option>
-                    </select>
-                  </div>
+                          <option value="Third Year">
+                            الفرقة الثالثة
+                          </option>
 
-                  <div className="col-md-6">
-                    <label className="form-label">
-                      الفصل الدراسي
-                    </label>
+                          <option value="Fourth Year">
+                            الفرقة الرابعة
+                          </option>
+                        </select>
+                      </div>
 
-                    <select
-                      name="semester"
-                      className="form-select"
-                      value={formData.semester}
-                      onChange={handleChange}
-                      disabled={saving}
-                    >
-                      <option value="First">
-                        الترم الأول
-                      </option>
+                      <div className="col-md-6">
+                        <label className="form-label">
+                          الفصل الدراسي
+                        </label>
 
-                      <option value="Second">
-                        الترم الثاني
-                      </option>
+                        <select
+                          name="semester"
+                          className="form-select"
+                          value={formData.semester}
+                          onChange={handleChange}
+                          disabled={saving}
+                        >
+                          <option value="First">
+                            الترم الأول
+                          </option>
 
-                      <option value="Summer">
-                        الترم الصيفي
-                      </option>
-                    </select>
-                  </div>
+                          <option value="Second">
+                            الترم الثاني
+                          </option>
+
+                          <option value="Summer">
+                            الترم الصيفي
+                          </option>
+                        </select>
+                      </div>
+                    </>
+                  )}
+
+                  {!isStudent && (
+                    <div className="col-12">
+                      <div className="alert alert-info mb-0">
+                        يمكنك تعديل اسمك فقط. بيانات القسم والصلاحيات
+                        يديرها مسؤول النظام.
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Save Button */}
 
                   <div className="col-12">
                     <button

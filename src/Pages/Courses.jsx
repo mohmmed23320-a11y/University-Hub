@@ -1,10 +1,9 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import api from "../services/api";
+import { getAllCourses } from "../services/courseService";
 import { useAuth } from "../context/AuthContext";
 
-// توحيد النصوص لأغراض البحث فقط
 function normalizeSearch(value) {
   return String(value || "").trim().toLowerCase();
 }
@@ -19,29 +18,47 @@ function getSemesterLabel(semester) {
   return semesters[semester] || semester || "غير محدد";
 }
 
+function getDepartmentLabel(department) {
+  const departments = {
+    chemistry: "كيمياء",
+    physics: "فيزياء",
+    biology: "أحياء",
+    mathematics: "رياضيات",
+  };
+
+  return departments[String(department || "").toLowerCase()] ||
+    department ||
+    "غير محدد";
+}
+
 function Courses() {
   const { user } = useAuth();
 
-  const isAdmin = user?.role === "admin";
+  const isSuperAdmin = user?.role === "super_admin";
+  const isDepartmentAdmin = user?.role === "department_admin";
+  const isAdmin = isSuperAdmin || isDepartmentAdmin;
 
-  const [subjects, setSubjects] = useState([]);
+  const [courses, setCourses] = useState([]);
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
-  // تحميل المواد من الباك إند
-  const fetchSubjects = async () => {
+  // ==================================
+  // Load Courses
+  // ==================================
+
+  const fetchCourses = async () => {
     try {
       setLoading(true);
       setError("");
 
-      const response = await api.get("/subjects");
+      const response = await getAllCourses();
 
-      const data = response.data.subjects;
-
-      setSubjects(Array.isArray(data) ? data : []);
+      setCourses(
+        Array.isArray(response.courses) ? response.courses : []
+      );
     } catch (err) {
-      console.error("Subjects loading error:", err);
+      console.error("Courses loading error:", err);
 
       setError(
         err.response?.data?.message ||
@@ -53,32 +70,46 @@ function Courses() {
   };
 
   useEffect(() => {
-    fetchSubjects();
+    fetchCourses();
   }, []);
 
-  // التأكد من اكتمال بيانات الطالب
+  // ==================================
+  // Student Information
+  // ==================================
+
   const hasStudentInfo =
     Boolean(user?.department) &&
     Boolean(user?.academicYear) &&
     Boolean(user?.semester);
 
-  // البحث فقط، لأن الباك إند مسؤول عن فلترة مواد الطالب
-  const visibleSubjects = useMemo(() => {
+  // ==================================
+  // Search
+  // ==================================
+
+  const visibleCourses = useMemo(() => {
     const searchValue = normalizeSearch(search);
 
     if (!searchValue) {
-      return subjects;
+      return courses;
     }
 
-    return subjects.filter((subject) => {
-      return (
-        normalizeSearch(subject.name).includes(searchValue) ||
-        normalizeSearch(subject.code).includes(searchValue) ||
-        normalizeSearch(subject.instructor).includes(searchValue) ||
-        normalizeSearch(subject.department).includes(searchValue)
-      );
-    });
-  }, [subjects, search]);
+    return courses.filter((course) =>
+      [
+        course.title,
+        course.code,
+        course.instructor,
+        course.department,
+        course.description,
+        course.category,
+      ].some((value) =>
+        normalizeSearch(value).includes(searchValue)
+      )
+    );
+  }, [courses, search]);
+
+  // ==================================
+  // UI
+  // ==================================
 
   return (
     <div className="container-fluid courses-page">
@@ -96,8 +127,10 @@ function Courses() {
           </h3>
 
           <p className="text-muted mb-0">
-            {isAdmin
-              ? "عرض جميع المواد الدراسية المسجلة بالمنصة"
+            {isSuperAdmin
+              ? "عرض وإدارة المواد الدراسية لجميع الأقسام"
+              : isDepartmentAdmin
+              ? "المواد الدراسية الخاصة بالقسم المسؤول عنه"
               : "المواد الدراسية الخاصة بقسمك وسنتك الدراسية"}
           </p>
         </div>
@@ -125,7 +158,9 @@ function Courses() {
                   القسم
                 </small>
 
-                <strong>{user.department}</strong>
+                <strong>
+                  {getDepartmentLabel(user.department)}
+                </strong>
               </div>
 
               <div className="col-md-4">
@@ -190,7 +225,7 @@ function Courses() {
 
           <button
             className="btn btn-sm btn-outline-danger"
-            onClick={fetchSubjects}
+            onClick={fetchCourses}
           >
             <i className="bi bi-arrow-clockwise me-1"></i>
             إعادة المحاولة
@@ -229,7 +264,7 @@ function Courses() {
             </div>
           )}
 
-          {/* Subjects Header */}
+          {/* Courses Header */}
 
           <div className="d-flex justify-content-between align-items-center mb-3">
             <div>
@@ -243,18 +278,18 @@ function Courses() {
             </div>
 
             <span className="badge bg-primary rounded-pill px-3 py-2">
-              {visibleSubjects.length} مادة
+              {visibleCourses.length} مادة
             </span>
           </div>
 
-          {/* Subjects Grid */}
+          {/* Courses Grid */}
 
           <div className="row g-4">
-            {visibleSubjects.length > 0 ? (
-              visibleSubjects.map((subject) => (
+            {visibleCourses.length > 0 ? (
+              visibleCourses.map((course) => (
                 <div
                   className="col-12 col-md-6 col-xl-4"
-                  key={subject._id}
+                  key={course._id}
                 >
                   <div className="card border-0 shadow-sm h-100 courses-subject-card">
                     <div className="card-body d-flex flex-column">
@@ -273,48 +308,48 @@ function Courses() {
                         </div>
 
                         <span className="badge bg-body-secondary text-body border">
-                          {subject.code || "بدون كود"}
+                          {course.code || "بدون كود"}
                         </span>
                       </div>
 
-                      {/* Subject Name */}
+                      {/* Course Name */}
 
                       <h5 className="fw-bold mb-3">
-                        {subject.name}
+                        {course.title}
                       </h5>
 
-                      {/* Subject Details */}
+                      {/* Course Details */}
 
                       <div className="text-muted small mb-2">
                         <i className="bi bi-person me-2"></i>
-                        الدكتور: {subject.instructor || "غير محدد"}
+                        الدكتور: {course.instructor || "غير محدد"}
                       </div>
 
                       <div className="text-muted small mb-2">
                         <i className="bi bi-building me-2"></i>
-                        القسم: {subject.department || "غير محدد"}
+                        القسم: {getDepartmentLabel(course.department)}
                       </div>
 
                       <div className="text-muted small mb-2">
                         <i className="bi bi-mortarboard me-2"></i>
-                        السنة: {subject.academicYear || "غير محدد"}
+                        السنة: {course.academicYear || "غير محدد"}
                       </div>
 
-                      <div className="text-muted small mb-3">
+                      <div className="text-muted small mb-2">
                         <i className="bi bi-calendar3 me-2"></i>
-                        {getSemesterLabel(subject.semester)}
+                        {getSemesterLabel(course.semester)}
                       </div>
 
-                      {subject.credits !== undefined && (
+                      {course.credits !== undefined && (
                         <div className="text-muted small mb-3">
                           <i className="bi bi-award me-2"></i>
-                          الساعات المعتمدة: {subject.credits}
+                          الساعات المعتمدة: {course.credits}
                         </div>
                       )}
 
-                      {subject.description && (
+                      {course.description && (
                         <p className="text-muted small mt-auto mb-0">
-                          {subject.description}
+                          {course.description}
                         </p>
                       )}
 

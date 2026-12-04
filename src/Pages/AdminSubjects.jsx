@@ -1,14 +1,17 @@
 
 import { useEffect, useMemo, useState } from "react";
+
 import {
-  getAllSubjects,
-  createSubject,
-  updateSubject,
-  deleteSubject,
-} from "../services/subjectService";
+  getAllCourses,
+  createCourse,
+  updateCourse,
+  deleteCourse,
+} from "../services/courseService";
+
+import { useAuth } from "../context/AuthContext";
 
 const emptyForm = {
-  name: "",
+  title: "",
   code: "",
   department: "",
   academicYear: "",
@@ -16,6 +19,7 @@ const emptyForm = {
   instructor: "",
   credits: 3,
   description: "",
+  level: "Beginner",
 };
 
 const semesterLabels = {
@@ -25,10 +29,10 @@ const semesterLabels = {
 };
 
 const departments = [
-  { value: "Chemistry", label: "كيمياء" },
-  { value: "Physics", label: "فيزياء" },
-  { value: "Biology", label: "أحياء" },
-  { value: "Mathematics", label: "رياضيات" },
+  { value: "chemistry", label: "كيمياء" },
+  { value: "physics", label: "فيزياء" },
+  { value: "biology", label: "أحياء" },
+  { value: "mathematics", label: "رياضيات" },
 ];
 
 const academicYears = [
@@ -38,40 +42,41 @@ const academicYears = [
   { value: "Fourth Year", label: "الفرقة الرابعة" },
 ];
 
-// توحيد أسماء الأقسام القديمة
-const normalizeDepartment = (value) => {
+function normalizeDepartment(value) {
   const aliases = {
-    "كيمياء": "Chemistry",
-    "كمياء": "Chemistry",
-    "فيزياء": "Physics",
-    "أحياء": "Biology",
-    "احياء": "Biology",
-    "رياضيات": "Mathematics",
+    "كيمياء": "chemistry",
+    "كمياء": "chemistry",
+    "Chemistry": "chemistry",
+    "فيزياء": "physics",
+    "Physics": "physics",
+    "أحياء": "biology",
+    "احياء": "biology",
+    "Biology": "biology",
+    "رياضيات": "mathematics",
+    "Mathematics": "mathematics",
   };
 
-  return aliases[String(value || "").trim()] || String(value || "").trim();
-};
+  const cleanValue = String(value || "").trim();
 
-// توحيد أسماء السنوات القديمة
-const normalizeAcademicYear = (value) => {
+  return aliases[cleanValue] || cleanValue.toLowerCase();
+}
+
+function normalizeAcademicYear(value) {
   const aliases = {
     "الأولى": "First Year",
     "الاولى": "First Year",
     "الفرقة الأولى": "First Year",
     "الفرقة الاولى": "First Year",
-
     "التانية": "Second Year",
     "الثانية": "Second Year",
     "التانيه": "Second Year",
     "الفرقة الثانية": "Second Year",
     "الفرقة التانية": "Second Year",
-
     "التالته": "Third Year",
     "الثالثة": "Third Year",
     "الثالثه": "Third Year",
     "الفرقة الثالثة": "Third Year",
     "الفرقة التالته": "Third Year",
-
     "الرابعة": "Fourth Year",
     "الرابعه": "Fourth Year",
     "الفرقة الرابعة": "Fourth Year",
@@ -80,10 +85,16 @@ const normalizeAcademicYear = (value) => {
   const cleanValue = String(value || "").trim();
 
   return aliases[cleanValue] || cleanValue;
-};
+}
 
 function AdminSubjects() {
-  const [subjects, setSubjects] = useState([]);
+  const { user } = useAuth();
+
+  const isSuperAdmin = user?.role === "super_admin";
+  const isDepartmentAdmin = user?.role === "department_admin";
+  const canManageCourses = isSuperAdmin || isDepartmentAdmin;
+
+  const [courses, setCourses] = useState([]);
   const [formData, setFormData] = useState(emptyForm);
   const [editingId, setEditingId] = useState(null);
   const [showForm, setShowForm] = useState(false);
@@ -94,20 +105,26 @@ function AdminSubjects() {
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
 
-  const fetchSubjects = async () => {
+  // ==================================
+  // Load Courses
+  // ==================================
+
+  const fetchCourses = async () => {
     setLoading(true);
     setError("");
 
     try {
-      const response = await getAllSubjects();
+      const response = await getAllCourses();
 
-      setSubjects(
-        Array.isArray(response.subjects) ? response.subjects : []
+      setCourses(
+        Array.isArray(response.courses) ? response.courses : []
       );
     } catch (err) {
+      console.error("Courses loading error:", err);
+
       setError(
         err.response?.data?.message ||
-        "حدث خطأ أثناء تحميل المواد."
+          "حدث خطأ أثناء تحميل المواد."
       );
     } finally {
       setLoading(false);
@@ -115,34 +132,51 @@ function AdminSubjects() {
   };
 
   useEffect(() => {
-    fetchSubjects();
+    fetchCourses();
   }, []);
 
-  const filteredSubjects = useMemo(() => {
+  // ==================================
+  // Search
+  // ==================================
+
+  const filteredCourses = useMemo(() => {
     const query = searchTerm.trim().toLowerCase();
 
-    if (!query) return subjects;
+    if (!query) return courses;
 
-    return subjects.filter((subject) =>
+    return courses.filter((course) =>
       [
-        subject.name,
-        subject.code,
-        subject.department,
-        subject.academicYear,
-        subject.instructor,
+        course.title,
+        course.code,
+        course.department,
+        course.academicYear,
+        course.instructor,
       ]
         .filter(Boolean)
         .some((value) =>
           String(value).toLowerCase().includes(query)
         )
     );
-  }, [subjects, searchTerm]);
+  }, [courses, searchTerm]);
+
+  // ==================================
+  // Statistics
+  // ==================================
 
   const departmentsCount = new Set(
-    subjects
-      .map((subject) => normalizeDepartment(subject.department))
+    courses
+      .map((course) => normalizeDepartment(course.department))
       .filter(Boolean)
   ).size;
+
+  const totalCredits = courses.reduce(
+    (total, course) => total + (Number(course.credits) || 0),
+    0
+  );
+
+  // ==================================
+  // Form
+  // ==================================
 
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -155,24 +189,34 @@ function AdminSubjects() {
 
   const openAddForm = () => {
     setEditingId(null);
-    setFormData(emptyForm);
+
+    setFormData({
+      ...emptyForm,
+      department: isSuperAdmin
+        ? ""
+        : normalizeDepartment(
+            user?.managedDepartment || user?.department
+          ),
+    });
+
     setError("");
     setSuccess("");
     setShowForm(true);
   };
 
-  const openEditForm = (subject) => {
-    setEditingId(subject._id);
+  const openEditForm = (course) => {
+    setEditingId(course._id);
 
     setFormData({
-      name: subject.name || "",
-      code: subject.code || "",
-      department: normalizeDepartment(subject.department),
-      academicYear: normalizeAcademicYear(subject.academicYear),
-      semester: subject.semester || "First",
-      instructor: subject.instructor || "",
-      credits: subject.credits ?? 3,
-      description: subject.description || "",
+      title: course.title || "",
+      code: course.code || "",
+      department: normalizeDepartment(course.department),
+      academicYear: normalizeAcademicYear(course.academicYear),
+      semester: course.semester || "First",
+      instructor: course.instructor || "",
+      credits: course.credits ?? 3,
+      description: course.description || "",
+      level: course.level || "Beginner",
     });
 
     setError("");
@@ -188,6 +232,10 @@ function AdminSubjects() {
     setFormData(emptyForm);
   };
 
+  // ==================================
+  // Create / Update
+  // ==================================
+
   const handleSubmit = async (e) => {
     e.preventDefault();
 
@@ -196,21 +244,28 @@ function AdminSubjects() {
     setSuccess("");
 
     const payload = {
-      ...formData,
-      name: formData.name.trim(),
+      title: formData.title.trim(),
       code: formData.code.trim().toUpperCase(),
-      department: normalizeDepartment(formData.department),
-      academicYear: normalizeAcademicYear(formData.academicYear),
+      description: formData.description.trim(),
       instructor: formData.instructor.trim(),
+      category: "General",
+      level: formData.level,
+      academicYear: normalizeAcademicYear(formData.academicYear),
+      semester: formData.semester,
       credits: Number(formData.credits),
     };
 
+    // Only Super Admin sends or changes the department
+    if (isSuperAdmin) {
+      payload.department = normalizeDepartment(formData.department);
+    }
+
     try {
       if (editingId) {
-        await updateSubject(editingId, payload);
+        await updateCourse(editingId, payload);
         setSuccess("تم تحديث بيانات المادة بنجاح.");
       } else {
-        await createSubject(payload);
+        await createCourse(payload);
         setSuccess("تمت إضافة المادة بنجاح.");
       }
 
@@ -218,16 +273,22 @@ function AdminSubjects() {
       setEditingId(null);
       setFormData(emptyForm);
 
-      await fetchSubjects();
+      await fetchCourses();
     } catch (err) {
+      console.error("Save course error:", err);
+
       setError(
         err.response?.data?.message ||
-        "حدث خطأ أثناء حفظ المادة."
+          "حدث خطأ أثناء حفظ المادة."
       );
     } finally {
       setSaving(false);
     }
   };
+
+  // ==================================
+  // Delete
+  // ==================================
 
   const handleDelete = async (id) => {
     const confirmed = window.confirm(
@@ -241,31 +302,62 @@ function AdminSubjects() {
     setDeletingId(id);
 
     try {
-      await deleteSubject(id);
+      await deleteCourse(id);
+
       setSuccess("تم حذف المادة بنجاح.");
-      await fetchSubjects();
+
+      await fetchCourses();
     } catch (err) {
+      console.error("Delete course error:", err);
+
       setError(
         err.response?.data?.message ||
-        "حدث خطأ أثناء حذف المادة."
+          "حدث خطأ أثناء حذف المادة."
       );
     } finally {
       setDeletingId(null);
     }
   };
 
+  // ==================================
+  // Access Protection
+  // ==================================
+
+  if (!canManageCourses) {
+    return (
+      <div className="container py-5" dir="rtl">
+        <div className="alert alert-danger">
+          ليس لديك صلاحية الوصول إلى صفحة إدارة المواد.
+        </div>
+      </div>
+    );
+  }
+
+  // ==================================
+  // UI
+  // ==================================
+
   return (
     <div className="admin-subjects-page" dir="rtl">
+
       {/* Page Header */}
+
       <div className="admin-subjects-header">
         <div className="admin-subjects-heading">
           <div className="admin-subjects-eyebrow">
             <span className="admin-subjects-eyebrow-dot"></span>
-            لوحة تحكم المسؤول
+            {isSuperAdmin ? "لوحة تحكم السوبر أدمن" : "لوحة مسؤول القسم"}
           </div>
 
           <h1>إدارة المواد الدراسية</h1>
-          <p>تحكم في المواد الجامعية، بياناتها، والأقسام التابعة لها.</p>
+
+          <p>
+            {isSuperAdmin
+              ? "إدارة المواد الدراسية لجميع الأقسام."
+              : `إدارة المواد الدراسية الخاصة بقسم ${
+                  user?.managedDepartment || user?.department || ""
+                }.`}
+          </p>
         </div>
 
         <button
@@ -279,10 +371,12 @@ function AdminSubjects() {
       </div>
 
       {/* Alerts */}
+
       {error && (
         <div className="admin-subjects-alert admin-subjects-alert-error">
           <i className="bi bi-exclamation-circle"></i>
           <span>{error}</span>
+
           <button type="button" onClick={() => setError("")}>
             <i className="bi bi-x-lg"></i>
           </button>
@@ -293,6 +387,7 @@ function AdminSubjects() {
         <div className="admin-subjects-alert admin-subjects-alert-success">
           <i className="bi bi-check-circle"></i>
           <span>{success}</span>
+
           <button type="button" onClick={() => setSuccess("")}>
             <i className="bi bi-x-lg"></i>
           </button>
@@ -300,15 +395,18 @@ function AdminSubjects() {
       )}
 
       {/* Statistics */}
+
       <div className="admin-subjects-stats">
         <div className="admin-subject-stat">
           <div className="admin-subject-stat-icon stat-icon-blue">
             <i className="bi bi-journal-bookmark"></i>
           </div>
+
           <div>
             <span>إجمالي المواد</span>
-            <strong>{subjects.length}</strong>
+            <strong>{courses.length}</strong>
           </div>
+
           <div className="admin-subject-stat-decoration">
             <i className="bi bi-journal-bookmark"></i>
           </div>
@@ -318,10 +416,12 @@ function AdminSubjects() {
           <div className="admin-subject-stat-icon stat-icon-purple">
             <i className="bi bi-diagram-3"></i>
           </div>
+
           <div>
             <span>الأقسام الدراسية</span>
             <strong>{departmentsCount}</strong>
           </div>
+
           <div className="admin-subject-stat-decoration">
             <i className="bi bi-diagram-3"></i>
           </div>
@@ -331,16 +431,12 @@ function AdminSubjects() {
           <div className="admin-subject-stat-icon stat-icon-green">
             <i className="bi bi-clock-history"></i>
           </div>
+
           <div>
             <span>إجمالي الساعات</span>
-            <strong>
-              {subjects.reduce(
-                (total, subject) =>
-                  total + (Number(subject.credits) || 0),
-                0
-              )}
-            </strong>
+            <strong>{totalCredits}</strong>
           </div>
+
           <div className="admin-subject-stat-decoration">
             <i className="bi bi-clock-history"></i>
           </div>
@@ -348,6 +444,7 @@ function AdminSubjects() {
       </div>
 
       {/* Add / Edit Form */}
+
       {showForm && (
         <section className="admin-subject-form-section">
           <div className="admin-subject-form-header">
@@ -370,9 +467,7 @@ function AdminSubjects() {
                 </h2>
 
                 <p>
-                  {editingId
-                    ? "قم بتحديث بيانات المادة ثم احفظ التغييرات."
-                    : "أدخل بيانات المادة لإضافتها إلى النظام."}
+                  أدخل بيانات المادة ثم احفظ التغييرات.
                 </p>
               </div>
             </div>
@@ -390,22 +485,27 @@ function AdminSubjects() {
 
           <form onSubmit={handleSubmit}>
             <div className="admin-subject-form-grid">
+
+              {/* Course Title */}
+
               <div className="admin-subject-field">
-                <label htmlFor="subject-name">اسم المادة</label>
+                <label htmlFor="subject-title">اسم المادة</label>
 
                 <div className="admin-subject-input-wrap">
                   <i className="bi bi-book"></i>
 
                   <input
-                    id="subject-name"
-                    name="name"
-                    value={formData.name}
+                    id="subject-title"
+                    name="title"
+                    value={formData.title}
                     onChange={handleChange}
                     placeholder="مثال: البرمجة"
                     required
                   />
                 </div>
               </div>
+
+              {/* Course Code */}
 
               <div className="admin-subject-field">
                 <label htmlFor="subject-code">كود المادة</label>
@@ -419,40 +519,65 @@ function AdminSubjects() {
                     value={formData.code}
                     onChange={handleChange}
                     placeholder="مثال: CS101"
-                    required
                   />
                 </div>
               </div>
 
-              {/* Department */}
-              <div className="admin-subject-field">
-                <label htmlFor="subject-department">القسم</label>
+              {/* Department: Super Admin Only */}
 
-                <div className="admin-subject-input-wrap">
-                  <i className="bi bi-diagram-3"></i>
+              {isSuperAdmin && (
+                <div className="admin-subject-field">
+                  <label htmlFor="subject-department">القسم</label>
 
-                  <select
-                    id="subject-department"
-                    name="department"
-                    value={formData.department}
-                    onChange={handleChange}
-                    required
-                  >
-                    <option value="">اختر القسم</option>
+                  <div className="admin-subject-input-wrap">
+                    <i className="bi bi-diagram-3"></i>
 
-                    {departments.map((department) => (
-                      <option
-                        key={department.value}
-                        value={department.value}
-                      >
-                        {department.label}
-                      </option>
-                    ))}
-                  </select>
+                    <select
+                      id="subject-department"
+                      name="department"
+                      value={formData.department}
+                      onChange={handleChange}
+                      required
+                    >
+                      <option value="">اختر القسم</option>
+
+                      {departments.map((department) => (
+                        <option
+                          key={department.value}
+                          value={department.value}
+                        >
+                          {department.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
                 </div>
-              </div>
+              )}
+
+              {/* Department Admin Department Info */}
+
+              {isDepartmentAdmin && (
+                <div className="admin-subject-field">
+                  <label>القسم المسؤول عنه</label>
+
+                  <div className="admin-subject-input-wrap">
+                    <i className="bi bi-diagram-3"></i>
+
+                    <input
+                      value={
+                        user?.managedDepartment ||
+                        user?.department ||
+                        "غير محدد"
+                      }
+                      disabled
+                      readOnly
+                    />
+                  </div>
+                </div>
+              )}
 
               {/* Academic Year */}
+
               <div className="admin-subject-field">
                 <label htmlFor="subject-year">السنة الدراسية</label>
 
@@ -469,16 +594,15 @@ function AdminSubjects() {
                     <option value="">اختر السنة الدراسية</option>
 
                     {academicYears.map((year) => (
-                      <option
-                        key={year.value}
-                        value={year.value}
-                      >
+                      <option key={year.value} value={year.value}>
                         {year.label}
                       </option>
                     ))}
                   </select>
                 </div>
               </div>
+
+              {/* Semester */}
 
               <div className="admin-subject-field">
                 <label htmlFor="subject-semester">الفصل الدراسي</label>
@@ -499,6 +623,8 @@ function AdminSubjects() {
                 </div>
               </div>
 
+              {/* Instructor */}
+
               <div className="admin-subject-field">
                 <label htmlFor="subject-instructor">
                   الدكتور / المحاضر
@@ -513,9 +639,12 @@ function AdminSubjects() {
                     value={formData.instructor}
                     onChange={handleChange}
                     placeholder="اسم الدكتور"
+                    required
                   />
                 </div>
               </div>
+
+              {/* Credits */}
 
               <div className="admin-subject-field">
                 <label htmlFor="subject-credits">عدد الساعات</label>
@@ -535,6 +664,29 @@ function AdminSubjects() {
                 </div>
               </div>
 
+              {/* Level */}
+
+              <div className="admin-subject-field">
+                <label htmlFor="subject-level">مستوى المادة</label>
+
+                <div className="admin-subject-input-wrap">
+                  <i className="bi bi-bar-chart"></i>
+
+                  <select
+                    id="subject-level"
+                    name="level"
+                    value={formData.level}
+                    onChange={handleChange}
+                  >
+                    <option value="Beginner">مبتدئ</option>
+                    <option value="Intermediate">متوسط</option>
+                    <option value="Advanced">متقدم</option>
+                  </select>
+                </div>
+              </div>
+
+              {/* Description */}
+
               <div className="admin-subject-field admin-subject-field-full">
                 <label htmlFor="subject-description">وصف المادة</label>
 
@@ -545,6 +697,7 @@ function AdminSubjects() {
                   onChange={handleChange}
                   placeholder="اكتب نبذة مختصرة عن المادة..."
                   rows="3"
+                  required
                 />
               </div>
             </div>
@@ -563,9 +716,7 @@ function AdminSubjects() {
                 ) : (
                   <>
                     <i className="bi bi-check2"></i>
-                    {editingId
-                      ? "حفظ التعديلات"
-                      : "إضافة المادة"}
+                    {editingId ? "حفظ التعديلات" : "إضافة المادة"}
                   </>
                 )}
               </button>
@@ -583,12 +734,18 @@ function AdminSubjects() {
         </section>
       )}
 
-      {/* Subjects Table */}
+      {/* Courses Table */}
+
       <section className="admin-subjects-table-section">
         <div className="admin-subjects-table-header">
           <div>
             <h2>المواد المسجلة</h2>
-            <p>عرض وإدارة جميع المواد الموجودة في النظام</p>
+
+            <p>
+              {isSuperAdmin
+                ? "عرض وإدارة المواد الموجودة في جميع الأقسام."
+                : "عرض وإدارة المواد الخاصة بقسمك."}
+            </p>
           </div>
 
           <div className="admin-subjects-search">
@@ -618,7 +775,7 @@ function AdminSubjects() {
             <div className="spinner-border"></div>
             <p>جارٍ تحميل المواد الدراسية...</p>
           </div>
-        ) : filteredSubjects.length === 0 ? (
+        ) : filteredCourses.length === 0 ? (
           <div className="admin-subjects-empty">
             <div className="admin-subjects-empty-icon">
               <i
@@ -637,7 +794,7 @@ function AdminSubjects() {
             <p>
               {searchTerm
                 ? "جرّب البحث باستخدام اسم أو كود مختلف."
-                : "ابدأ بإضافة أول مادة دراسية إلى البوابة الجامعية."}
+                : "ابدأ بإضافة أول مادة دراسية."}
             </p>
 
             {!searchTerm && (
@@ -654,8 +811,8 @@ function AdminSubjects() {
         ) : (
           <>
             <div className="admin-subjects-results">
-              عرض <strong>{filteredSubjects.length}</strong> من أصل{" "}
-              <strong>{subjects.length}</strong> مادة
+              عرض <strong>{filteredCourses.length}</strong> من أصل{" "}
+              <strong>{courses.length}</strong> مادة
             </div>
 
             <div className="table-responsive admin-subjects-table-wrap">
@@ -673,8 +830,8 @@ function AdminSubjects() {
                 </thead>
 
                 <tbody>
-                  {filteredSubjects.map((subject) => (
-                    <tr key={subject._id}>
+                  {filteredCourses.map((course) => (
+                    <tr key={course._id}>
                       <td>
                         <div className="admin-subject-name-cell">
                           <div className="admin-subject-row-icon">
@@ -682,10 +839,10 @@ function AdminSubjects() {
                           </div>
 
                           <div>
-                            <strong>{subject.name}</strong>
+                            <strong>{course.title}</strong>
+
                             <span>
-                              {subject.instructor ||
-                                "لم يتم تحديد المحاضر"}
+                              {course.instructor || "لم يتم تحديد المحاضر"}
                             </span>
                           </div>
                         </div>
@@ -693,7 +850,7 @@ function AdminSubjects() {
 
                       <td>
                         <span className="admin-subject-code">
-                          {subject.code || "—"}
+                          {course.code || "—"}
                         </span>
                       </td>
 
@@ -701,29 +858,29 @@ function AdminSubjects() {
                         {departments.find(
                           (department) =>
                             department.value ===
-                            normalizeDepartment(subject.department)
-                        )?.label || subject.department || "—"}
+                            normalizeDepartment(course.department)
+                        )?.label || course.department || "—"}
                       </td>
 
                       <td>
                         {academicYears.find(
                           (year) =>
                             year.value ===
-                            normalizeAcademicYear(subject.academicYear)
-                        )?.label || subject.academicYear || "—"}
+                            normalizeAcademicYear(course.academicYear)
+                        )?.label || course.academicYear || "—"}
                       </td>
 
                       <td>
                         <span className="admin-subject-semester">
-                          {semesterLabels[subject.semester] ||
-                            subject.semester ||
+                          {semesterLabels[course.semester] ||
+                            course.semester ||
                             "—"}
                         </span>
                       </td>
 
                       <td>
                         <span className="admin-subject-credits">
-                          {subject.credits ?? 0} ساعة
+                          {course.credits ?? 0} ساعة
                         </span>
                       </td>
 
@@ -732,9 +889,9 @@ function AdminSubjects() {
                           <button
                             type="button"
                             className="admin-subject-action edit"
-                            onClick={() => openEditForm(subject)}
+                            onClick={() => openEditForm(course)}
                             title="تعديل المادة"
-                            aria-label={`تعديل ${subject.name}`}
+                            aria-label={`تعديل ${course.title}`}
                           >
                             <i className="bi bi-pencil-square"></i>
                           </button>
@@ -742,12 +899,12 @@ function AdminSubjects() {
                           <button
                             type="button"
                             className="admin-subject-action delete"
-                            onClick={() => handleDelete(subject._id)}
-                            disabled={deletingId === subject._id}
+                            onClick={() => handleDelete(course._id)}
+                            disabled={deletingId === course._id}
                             title="حذف المادة"
-                            aria-label={`حذف ${subject.name}`}
+                            aria-label={`حذف ${course.title}`}
                           >
-                            {deletingId === subject._id ? (
+                            {deletingId === course._id ? (
                               <span className="spinner-border spinner-border-sm"></span>
                             ) : (
                               <i className="bi bi-trash3"></i>

@@ -70,6 +70,7 @@ function Register() {
     try {
       setLoading(true);
 
+      // Public registration always creates a student account
       await register({
         name: name.trim(),
         email: email.trim().toLowerCase(),

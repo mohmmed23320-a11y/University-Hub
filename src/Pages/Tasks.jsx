@@ -1,14 +1,21 @@
 
 import { useEffect, useState } from "react";
 import { useNotifications } from "../context/NotificationsContext";
-import api from "../services/api";
+import { useAuth } from "../context/AuthContext";
+import {
+  getMyTasks,
+  createTask,
+  updateTask,
+  deleteTask,
+  getTaskProgress,
+} from "../services/taskService";
 
 const emptyForm = {
   title: "",
   description: "",
   dueDate: "",
   priority: "Medium",
-  status: "Pending",
+  department: "",
 };
 
 const priorityLabels = {
@@ -31,6 +38,14 @@ const statusLabels = {
 
 function Tasks() {
   const { addNotification } = useNotifications();
+  const { user } = useAuth();
+
+  const role = user?.role;
+
+  const isStudent = role === "student";
+  const isDepartmentAdmin = role === "department_admin";
+  const isSuperAdmin = role === "super_admin";
+  const isAdmin = isDepartmentAdmin || isSuperAdmin;
 
   const [tasks, setTasks] = useState([]);
   const [search, setSearch] = useState("");
@@ -40,7 +55,12 @@ function Tasks() {
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [updatingTask, setUpdatingTask] = useState(null);
   const [error, setError] = useState("");
+
+  const [progressTask, setProgressTask] = useState(null);
+  const [progressData, setProgressData] = useState(null);
+  const [progressLoading, setProgressLoading] = useState(false);
 
   // ==================================
   // Fetch Tasks
@@ -51,9 +71,9 @@ function Tasks() {
       setLoading(true);
       setError("");
 
-      const response = await api.get("/tasks");
+      const response = await getMyTasks();
 
-      setTasks(response.data.tasks || []);
+      setTasks(response.tasks || []);
     } catch (err) {
       console.error("Fetch Tasks Error:", err);
 
@@ -106,6 +126,11 @@ function Tasks() {
       return;
     }
 
+    if (isSuperAdmin && !editingTask && !formData.department.trim()) {
+      setError("من فضلك أدخل القسم الخاص بالمهمة");
+      return;
+    }
+
     try {
       setSaving(true);
       setError("");
@@ -115,21 +140,24 @@ function Tasks() {
         description: formData.description.trim(),
         dueDate: formData.dueDate || null,
         priority: formData.priority,
-        status: formData.status,
       };
 
+      if (isSuperAdmin && !editingTask) {
+        taskData.department = formData.department.trim();
+      }
+
       if (editingTask) {
-        const response = await api.put(
-          `/tasks/${editingTask._id}`,
+        const response = await updateTask(
+          editingTask._id,
           taskData
         );
 
-        const updatedTask = response.data.task;
+        const updatedTask = response.task;
 
         setTasks((prev) =>
           prev.map((task) =>
             task._id === editingTask._id
-              ? updatedTask
+              ? { ...task, ...updatedTask }
               : task
           )
         );
@@ -141,12 +169,8 @@ function Tasks() {
           link: "/tasks",
         });
       } else {
-        const response = await api.post(
-          "/tasks",
-          taskData
-        );
-
-        const newTask = response.data.task;
+        const response = await createTask(taskData);
+        const newTask = response.task;
 
         setTasks((prev) => [...prev, newTask]);
 
@@ -187,7 +211,7 @@ function Tasks() {
         ? String(task.dueDate).split("T")[0]
         : "",
       priority: task.priority || "Medium",
-      status: task.status || "Pending",
+      department: task.department || "",
     });
 
     setShowForm(true);
@@ -198,13 +222,7 @@ function Tasks() {
   // Delete Task
   // ==================================
 
-  const handleDelete = async (id) => {
-    const taskToDelete = tasks.find(
-      (task) => task._id === id
-    );
-
-    if (!taskToDelete) return;
-
+  const handleDelete = async (task) => {
     if (!window.confirm("هل أنت متأكد من حذف المهمة؟")) {
       return;
     }
@@ -212,15 +230,15 @@ function Tasks() {
     try {
       setError("");
 
-      await api.delete(`/tasks/${id}`);
+      await deleteTask(task._id);
 
       setTasks((prev) =>
-        prev.filter((task) => task._id !== id)
+        prev.filter((item) => item._id !== task._id)
       );
 
       addNotification({
         title: "تم حذف المهمة",
-        message: `تم حذف مهمة ${taskToDelete.title}`,
+        message: `تم حذف مهمة ${task.title}`,
         type: "warning",
         link: "/tasks",
       });
@@ -235,7 +253,7 @@ function Tasks() {
   };
 
   // ==================================
-  // Toggle Task Status
+  // Update Task Completion
   // ==================================
 
   const toggleComplete = async (task) => {
@@ -245,24 +263,35 @@ function Tasks() {
         : "Completed";
 
     try {
+      setUpdatingTask(task._id);
       setError("");
 
-      const response = await api.put(
-        `/tasks/${task._id}`,
-        {
-          status: newStatus,
-        }
-      );
+      const response = await updateTask(task._id, {
+        status: newStatus,
+      });
 
-      const updatedTask = response.data.task;
-
-      setTasks((prev) =>
-        prev.map((item) =>
-          item._id === task._id
-            ? updatedTask
-            : item
-        )
-      );
+      if (task.type === "academic") {
+        setTasks((prev) =>
+          prev.map((item) =>
+            item._id === task._id
+              ? {
+                  ...item,
+                  status: response.completion.status,
+                  completionId: response.completion._id,
+                  completedAt: response.completion.completedAt,
+                }
+              : item
+          )
+        );
+      } else {
+        setTasks((prev) =>
+          prev.map((item) =>
+            item._id === task._id
+              ? response.task
+              : item
+          )
+        );
+      }
 
       addNotification({
         title:
@@ -289,7 +318,42 @@ function Tasks() {
         err.response?.data?.message ||
           "حدث خطأ أثناء تحديث حالة المهمة"
       );
+    } finally {
+      setUpdatingTask(null);
     }
+  };
+
+  // ==================================
+  // View Student Progress
+  // ==================================
+
+  const handleViewProgress = async (task) => {
+    try {
+      setProgressTask(task);
+      setProgressData(null);
+      setProgressLoading(true);
+      setError("");
+
+      const response = await getTaskProgress(task._id);
+
+      setProgressData(response);
+    } catch (err) {
+      console.error("Task Progress Error:", err);
+
+      setError(
+        err.response?.data?.message ||
+          "حدث خطأ أثناء تحميل تقرير الإنجاز"
+      );
+
+      setProgressTask(null);
+    } finally {
+      setProgressLoading(false);
+    }
+  };
+
+  const closeProgress = () => {
+    setProgressTask(null);
+    setProgressData(null);
   };
 
   // ==================================
@@ -297,7 +361,7 @@ function Tasks() {
   // ==================================
 
   useEffect(() => {
-    if (loading) return;
+    if (loading || !isStudent) return;
 
     const today = new Date();
     today.setHours(0, 0, 0, 0);
@@ -324,13 +388,13 @@ function Tasks() {
         return;
       }
 
-      const dueDate = new Date(
-        `${String(task.dueDate).split("T")[0]}T00:00:00`
-      );
+      const dateString = String(task.dueDate).split("T")[0];
+
+      const dueDate = new Date(`${dateString}T00:00:00`);
 
       if (Number.isNaN(dueDate.getTime())) return;
 
-      const reminderKey = `${task._id}-${String(task.dueDate).split("T")[0]}`;
+      const reminderKey = `${task._id}-${dateString}`;
 
       if (sentReminders.includes(reminderKey)) return;
 
@@ -369,10 +433,10 @@ function Tasks() {
       "sentTaskReminders",
       JSON.stringify(sentReminders)
     );
-  }, [tasks, loading, addNotification]);
+  }, [tasks, loading, addNotification, isStudent]);
 
   // ==================================
-  // Search
+  // Search & Statistics
   // ==================================
 
   const filteredTasks = tasks.filter((task) =>
@@ -394,13 +458,8 @@ function Tasks() {
   if (loading) {
     return (
       <div className="d-flex justify-content-center align-items-center py-5">
-        <div
-          className="spinner-border text-primary"
-          role="status"
-        >
-          <span className="visually-hidden">
-            Loading...
-          </span>
+        <div className="spinner-border text-primary" role="status">
+          <span className="visually-hidden">Loading...</span>
         </div>
       </div>
     );
@@ -412,24 +471,24 @@ function Tasks() {
 
   return (
     <div className="container-fluid">
-
       {/* Page Header */}
 
       <div className="d-flex justify-content-between align-items-center flex-wrap gap-3 mb-4">
         <div>
-          <h3 className="fw-bold">المهام والواجبات</h3>
+          <h3 className="fw-bold">
+            {isStudent ? "المهام والواجبات" : "إدارة المهام"}
+          </h3>
 
           <p className="text-muted mb-0">
-            تابع واجباتك ومواعيد التسليم
+            {isStudent
+              ? "تابع واجباتك ومواعيد التسليم"
+              : "إدارة المهام الأكاديمية ومتابعة إنجاز الطلاب"}
           </p>
         </div>
 
-        <button
-          className="btn btn-primary"
-          onClick={handleAdd}
-        >
+        <button className="btn btn-primary" onClick={handleAdd}>
           <i className="bi bi-plus-lg me-2"></i>
-          إضافة مهمة
+          {isStudent ? "إضافة مهمة شخصية" : "إضافة مهمة أكاديمية"}
         </button>
       </div>
 
@@ -444,17 +503,11 @@ function Tasks() {
       {/* Statistics */}
 
       <div className="row g-3 mb-4">
-
         <div className="col-md-4">
           <div className="card border-0 shadow-sm">
             <div className="card-body">
-              <p className="text-muted mb-1">
-                كل المهام
-              </p>
-
-              <h3 className="fw-bold">
-                {tasks.length}
-              </h3>
+              <p className="text-muted mb-1">كل المهام</p>
+              <h3 className="fw-bold">{tasks.length}</h3>
             </div>
           </div>
         </div>
@@ -462,10 +515,7 @@ function Tasks() {
         <div className="col-md-4">
           <div className="card border-0 shadow-sm">
             <div className="card-body">
-              <p className="text-muted mb-1">
-                المهام المكتملة
-              </p>
-
+              <p className="text-muted mb-1">المهام المكتملة</p>
               <h3 className="fw-bold text-success">
                 {completedTasks}
               </h3>
@@ -476,17 +526,13 @@ function Tasks() {
         <div className="col-md-4">
           <div className="card border-0 shadow-sm">
             <div className="card-body">
-              <p className="text-muted mb-1">
-                المهام المتبقية
-              </p>
-
+              <p className="text-muted mb-1">المهام المتبقية</p>
               <h3 className="fw-bold text-primary">
                 {pendingTasks}
               </h3>
             </div>
           </div>
         </div>
-
       </div>
 
       {/* Search */}
@@ -508,21 +554,18 @@ function Tasks() {
       {showForm && (
         <div className="card border-0 shadow-sm mb-4">
           <div className="card-body">
-
             <h5 className="fw-bold mb-3">
               {editingTask
                 ? "تعديل المهمة"
-                : "إضافة مهمة جديدة"}
+                : isStudent
+                  ? "إضافة مهمة شخصية"
+                  : "إضافة مهمة أكاديمية"}
             </h5>
 
             <form onSubmit={handleSubmit}>
               <div className="row g-3">
-
                 <div className="col-md-6">
-                  <label className="form-label">
-                    اسم المهمة
-                  </label>
-
+                  <label className="form-label">اسم المهمة</label>
                   <input
                     type="text"
                     name="title"
@@ -535,10 +578,7 @@ function Tasks() {
                 </div>
 
                 <div className="col-md-6">
-                  <label className="form-label">
-                    وصف المهمة
-                  </label>
-
+                  <label className="form-label">وصف المهمة</label>
                   <input
                     type="text"
                     name="description"
@@ -550,10 +590,7 @@ function Tasks() {
                 </div>
 
                 <div className="col-md-6">
-                  <label className="form-label">
-                    موعد التسليم
-                  </label>
-
+                  <label className="form-label">موعد التسليم</label>
                   <input
                     type="date"
                     name="dueDate"
@@ -565,10 +602,7 @@ function Tasks() {
                 </div>
 
                 <div className="col-md-6">
-                  <label className="form-label">
-                    الأولوية
-                  </label>
-
+                  <label className="form-label">الأولوية</label>
                   <select
                     name="priority"
                     className="form-select"
@@ -582,36 +616,23 @@ function Tasks() {
                   </select>
                 </div>
 
-                {editingTask && (
+                {isSuperAdmin && !editingTask && (
                   <div className="col-md-6">
-                    <label className="form-label">
-                      حالة المهمة
-                    </label>
-
-                    <select
-                      name="status"
-                      className="form-select"
-                      value={formData.status}
+                    <label className="form-label">القسم</label>
+                    <input
+                      type="text"
+                      name="department"
+                      className="form-control"
+                      placeholder="اكتب اسم القسم"
+                      value={formData.department}
                       onChange={handleChange}
+                      required
                       disabled={saving}
-                    >
-                      <option value="Pending">
-                        قيد الانتظار
-                      </option>
-
-                      <option value="In Progress">
-                        قيد التنفيذ
-                      </option>
-
-                      <option value="Completed">
-                        مكتملة
-                      </option>
-                    </select>
+                    />
                   </div>
                 )}
 
                 <div className="col-12 d-flex gap-2">
-
                   <button
                     type="submit"
                     className="btn btn-primary"
@@ -637,12 +658,9 @@ function Tasks() {
                   >
                     إلغاء
                   </button>
-
                 </div>
-
               </div>
             </form>
-
           </div>
         </div>
       )}
@@ -650,107 +668,143 @@ function Tasks() {
       {/* Tasks List */}
 
       <div className="row g-3">
-
         {filteredTasks.length > 0 ? (
-          filteredTasks.map((task) => (
-            <div
-              className="col-md-6 col-xl-4"
-              key={task._id}
-            >
-              <div className="card task-card border-0 shadow-sm h-100">
-                <div className="card-body">
+          filteredTasks.map((task) => {
+            const isAcademic = task.type === "academic";
 
-                  <div className="d-flex justify-content-between align-items-start mb-3">
+            const canEdit =
+              isStudent
+                ? !isAcademic
+                : isAdmin && isAcademic;
 
-                    <span
-                      className={`badge text-bg-${priorityColors[task.priority] || "secondary"}`}
-                    >
-                      أولوية {priorityLabels[task.priority] || "متوسطة"}
-                    </span>
+            const canDelete =
+              isStudent
+                ? !isAcademic
+                : isAdmin && isAcademic;
 
-                    <button
-                      className="btn btn-sm btn-outline-danger"
-                      onClick={() => handleDelete(task._id)}
-                    >
-                      <i className="bi bi-trash"></i>
-                    </button>
+            const canComplete =
+              isStudent;
 
-                  </div>
+            return (
+              <div
+                className="col-md-6 col-xl-4"
+                key={task._id}
+              >
+                <div className="card task-card border-0 shadow-sm h-100">
+                  <div className="card-body">
+                    <div className="d-flex justify-content-between align-items-start mb-3">
+                      <div className="d-flex flex-wrap gap-2">
+                        <span
+                          className={`badge text-bg-${priorityColors[task.priority] || "secondary"}`}
+                        >
+                          أولوية {priorityLabels[task.priority] || "متوسطة"}
+                        </span>
 
-                  <h5
-                    className={`fw-bold ${
-                      task.status === "Completed"
-                        ? "text-decoration-line-through text-muted"
-                        : ""
-                    }`}
-                  >
-                    {task.title}
-                  </h5>
+                        <span className="badge text-bg-info">
+                          {isAcademic ? "مهمة أكاديمية" : "مهمة شخصية"}
+                        </span>
+                      </div>
 
-                  {task.description && (
-                    <p className="text-muted mb-2">
-                      <i className="bi bi-card-text me-2"></i>
-                      {task.description}
-                    </p>
-                  )}
-
-                  <p className="text-muted small">
-                    <i className="bi bi-calendar me-2"></i>
-                    موعد التسليم:{" "}
-                    {task.dueDate
-                      ? String(task.dueDate).split("T")[0]
-                      : "غير محدد"}
-                  </p>
-
-                  <p className="small mb-3">
-                    <span className="text-muted">
-                      الحالة:
-                    </span>{" "}
-                    <span
-                      className={
-                        task.status === "Completed"
-                          ? "text-success"
-                          : task.status === "In Progress"
-                            ? "text-primary"
-                            : "text-warning"
-                      }
-                    >
-                      {statusLabels[task.status] || "قيد الانتظار"}
-                    </span>
-                  </p>
-
-                  <div className="d-flex justify-content-between align-items-center mt-3">
-
-                    <div className="d-flex gap-2">
-
-                      <button
-                        className="btn btn-sm btn-outline-primary"
-                        onClick={() => handleEdit(task)}
-                      >
-                        تعديل
-                      </button>
-
-                      <button
-                        className={`btn btn-sm ${
-                          task.status === "Completed"
-                            ? "btn-outline-secondary"
-                            : "btn-outline-success"
-                        }`}
-                        onClick={() => toggleComplete(task)}
-                      >
-                        {task.status === "Completed"
-                          ? "إلغاء الإكمال"
-                          : "إكمال"}
-                      </button>
-
+                      {canDelete && (
+                        <button
+                          className="btn btn-sm btn-outline-danger"
+                          onClick={() => handleDelete(task)}
+                        >
+                          <i className="bi bi-trash"></i>
+                        </button>
+                      )}
                     </div>
 
-                  </div>
+                    <h5
+                      className={`fw-bold ${
+                        task.status === "Completed"
+                          ? "text-decoration-line-through text-muted"
+                          : ""
+                      }`}
+                    >
+                      {task.title}
+                    </h5>
 
+                    {task.description && (
+                      <p className="text-muted mb-2">
+                        <i className="bi bi-card-text me-2"></i>
+                        {task.description}
+                      </p>
+                    )}
+
+                    {isAcademic && task.department && (
+                      <p className="text-muted small">
+                        <i className="bi bi-building me-2"></i>
+                        القسم: {task.department}
+                      </p>
+                    )}
+
+                    <p className="text-muted small">
+                      <i className="bi bi-calendar me-2"></i>
+                      موعد التسليم:{" "}
+                      {task.dueDate
+                        ? String(task.dueDate).split("T")[0]
+                        : "غير محدد"}
+                    </p>
+
+                    <p className="small mb-3">
+                      <span className="text-muted">الحالة:</span>{" "}
+                      <span
+                        className={
+                          task.status === "Completed"
+                            ? "text-success"
+                            : task.status === "In Progress"
+                              ? "text-primary"
+                              : "text-warning"
+                        }
+                      >
+                        {statusLabels[task.status] || "قيد الانتظار"}
+                      </span>
+                    </p>
+
+                    <div className="d-flex flex-wrap gap-2 mt-3">
+                      {canEdit && (
+                        <button
+                          className="btn btn-sm btn-outline-primary"
+                          onClick={() => handleEdit(task)}
+                        >
+                          تعديل
+                        </button>
+                      )}
+
+                      {canComplete && (
+                        <button
+                          className={`btn btn-sm ${
+                            task.status === "Completed"
+                              ? "btn-outline-secondary"
+                              : "btn-outline-success"
+                          }`}
+                          disabled={updatingTask === task._id}
+                          onClick={() => toggleComplete(task)}
+                        >
+                          {updatingTask === task._id
+                            ? "جاري التحديث..."
+                            : task.status === "Completed"
+                              ? "إلغاء الإكمال"
+                              : "إكمال"}
+                        </button>
+                      )}
+
+                      {isAdmin && isAcademic && (
+                        <button
+                          className="btn btn-sm btn-outline-info"
+                          onClick={() => handleViewProgress(task)}
+                        >
+                          <i className="bi bi-people me-1"></i>
+                          متابعة إنجاز الطلاب
+                        </button>
+                      )}
+                    </div>
+                  </div>
                 </div>
               </div>
-            </div>
-          ))
+            );
+          })
         ) : (
           <div className="col-12 text-center py-5">
             <i className="bi bi-clipboard-x fs-1 text-muted"></i>
@@ -763,14 +817,186 @@ function Tasks() {
 
             {!search && (
               <p className="text-muted">
-                ابدأ بإضافة أول مهمة لك
+                {isStudent
+                  ? "ابدأ بإضافة أول مهمة شخصية لك"
+                  : "يمكنك إضافة مهمة أكاديمية للقسم"}
               </p>
             )}
           </div>
         )}
-
       </div>
 
+      {/* Student Progress Modal */}
+
+      {progressTask && (
+        <div
+          className="modal d-block"
+          tabIndex="-1"
+          style={{ backgroundColor: "rgba(0,0,0,0.5)" }}
+        >
+          <div className="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+            <div className="modal-content">
+              <div className="modal-header">
+                <h5 className="modal-title fw-bold">
+                  متابعة إنجاز الطلاب
+                </h5>
+
+                <button
+                  type="button"
+                  className="btn-close"
+                  onClick={closeProgress}
+                ></button>
+              </div>
+
+              <div className="modal-body">
+                <h6 className="fw-bold mb-3">
+                  {progressTask.title}
+                </h6>
+
+                {progressLoading ? (
+                  <div className="text-center py-5">
+                    <div className="spinner-border text-primary"></div>
+                    <p className="text-muted mt-2">
+                      جاري تحميل بيانات الطلاب...
+                    </p>
+                  </div>
+                ) : progressData ? (
+                  <>
+                    <div className="row g-3 mb-4">
+                      <div className="col-6 col-md-3">
+                        <div className="card border-0 bg-light">
+                          <div className="card-body text-center">
+                            <h4 className="fw-bold">
+                              {progressData.summary.totalStudents}
+                            </h4>
+                            <small>إجمالي الطلاب</small>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="col-6 col-md-3">
+                        <div className="card border-0 bg-light">
+                          <div className="card-body text-center">
+                            <h4 className="fw-bold text-success">
+                              {progressData.summary.completed}
+                            </h4>
+                            <small>مكتملة</small>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="col-6 col-md-3">
+                        <div className="card border-0 bg-light">
+                          <div className="card-body text-center">
+                            <h4 className="fw-bold text-primary">
+                              {progressData.summary.inProgress}
+                            </h4>
+                            <small>قيد التنفيذ</small>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="col-6 col-md-3">
+                        <div className="card border-0 bg-light">
+                          <div className="card-body text-center">
+                            <h4 className="fw-bold text-warning">
+                              {progressData.summary.pending}
+                            </h4>
+                            <small>لم تبدأ</small>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="mb-4">
+                      <div className="d-flex justify-content-between mb-2">
+                        <span className="fw-bold">
+                          نسبة الإنجاز
+                        </span>
+
+                        <span className="fw-bold text-success">
+                          {progressData.summary.completionPercentage}%
+                        </span>
+                      </div>
+
+                      <div
+                        className="progress"
+                        style={{ height: "12px" }}
+                      >
+                        <div
+                          className="progress-bar bg-success"
+                          role="progressbar"
+                          style={{
+                            width: `${progressData.summary.completionPercentage}%`,
+                          }}
+                          aria-valuenow={
+                            progressData.summary.completionPercentage
+                          }
+                          aria-valuemin="0"
+                          aria-valuemax="100"
+                        ></div>
+                      </div>
+                    </div>
+
+                    <h6 className="fw-bold mb-3">
+                      تفاصيل الطلاب
+                    </h6>
+
+                    {progressData.students.length > 0 ? (
+                      <div className="table-responsive">
+                        <table className="table table-hover align-middle">
+                          <thead>
+                            <tr>
+                              <th>الطالب</th>
+                              <th>البريد الإلكتروني</th>
+                              <th>الحالة</th>
+                            </tr>
+                          </thead>
+
+                          <tbody>
+                            {progressData.students.map((student) => (
+                              <tr key={student.studentId}>
+                                <td>{student.name}</td>
+                                <td>{student.email}</td>
+                                <td>
+                                  <span
+                                    className={`badge ${
+                                      student.status === "Completed"
+                                        ? "text-bg-success"
+                                        : student.status === "In Progress"
+                                          ? "text-bg-primary"
+                                          : "text-bg-warning"
+                                    }`}
+                                  >
+                                    {statusLabels[student.status]}
+                                  </span>
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    ) : (
+                      <p className="text-muted text-center py-3">
+                        لا يوجد طلاب مسجلون في هذا القسم حتى الآن.
+                      </p>
+                    )}
+                  </>
+                ) : null}
+              </div>
+
+              <div className="modal-footer">
+                <button
+                  className="btn btn-secondary"
+                  onClick={closeProgress}
+                >
+                  إغلاق
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

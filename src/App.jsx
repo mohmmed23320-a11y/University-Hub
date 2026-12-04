@@ -102,9 +102,8 @@ function App() {
           }
         />
 
-        {/* Admin Routes */}
-        <Route element={<AdminRoute />}>
-          {/* Super Admin Overview */}
+        {/* Super Admin Only */}
+        <Route element={<AdminRoute allowedRoles={["super_admin"]} />}>
           <Route
             path="/admin"
             element={
@@ -114,7 +113,6 @@ function App() {
             }
           />
 
-          {/* Department Admin Management */}
           <Route
             path="/admin/department-admins"
             element={
@@ -124,22 +122,29 @@ function App() {
             }
           />
 
-          {/* Subjects Management */}
-          <Route
-            path="/admin/subjects"
-            element={
-              <DashboardLayout>
-                <AdminSubjects />
-              </DashboardLayout>
-            }
-          />
-
-          {/* Students Management */}
           <Route
             path="/admin/students"
             element={
               <DashboardLayout>
                 <AdminStudents />
+              </DashboardLayout>
+            }
+          />
+        </Route>
+
+        {/* Super Admin + Department Admin */}
+        <Route
+          element={
+            <AdminRoute
+              allowedRoles={["super_admin", "department_admin"]}
+            />
+          }
+        >
+          <Route
+            path="/admin/subjects"
+            element={
+              <DashboardLayout>
+                <AdminSubjects />
               </DashboardLayout>
             }
           />

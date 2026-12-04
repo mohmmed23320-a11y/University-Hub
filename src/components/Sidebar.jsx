@@ -12,17 +12,13 @@ function Sidebar({ isOpen, onClose }) {
 
   const isStudent = role === "student";
   const isSuperAdmin = role === "super_admin";
+  const isDepartmentAdmin = role === "department_admin";
 
-  const isAdmin = [
-    "admin",
-    "department_admin",
-    "super_admin",
-  ].includes(role);
+  const isAdmin = isSuperAdmin || isDepartmentAdmin;
 
   const roleLabel = {
     super_admin: "Super Administrator",
     department_admin: "Department Administrator",
-    admin: "Administrator",
     student: "Student",
   };
 
@@ -151,8 +147,31 @@ function Sidebar({ isOpen, onClose }) {
               </>
             )}
 
-            {/* Admin Links */}
-            {isAdmin && (
+            {/* Department Admin Links */}
+            {isDepartmentAdmin && (
+              <>
+                <NavLink
+                  to="/admin/subjects"
+                  className={linkClass}
+                  onClick={handleNavigation}
+                >
+                  <i className="bi bi-journal-bookmark"></i>
+                  <span>إدارة مواد القسم</span>
+                </NavLink>
+
+                <NavLink
+                  to="/tasks"
+                  className={linkClass}
+                  onClick={handleNavigation}
+                >
+                  <i className="bi bi-list-check"></i>
+                  <span>إدارة المهام</span>
+                </NavLink>
+              </>
+            )}
+
+            {/* Super Admin Links */}
+            {isSuperAdmin && (
               <>
                 <NavLink
                   to="/admin"
@@ -160,31 +179,26 @@ function Sidebar({ isOpen, onClose }) {
                   onClick={handleNavigation}
                 >
                   <i className="bi bi-speedometer2"></i>
-                  <span>لوحة التحكم</span>
+                  <span>لوحة الإدارة</span>
                 </NavLink>
 
-                {/* Super Admin Only */}
-                {isSuperAdmin && (
-                  <>
-                    <NavLink
-                      to="/admin/students"
-                      className={linkClass}
-                      onClick={handleNavigation}
-                    >
-                      <i className="bi bi-people"></i>
-                      <span>إدارة الطلاب</span>
-                    </NavLink>
+                <NavLink
+                  to="/admin/students"
+                  className={linkClass}
+                  onClick={handleNavigation}
+                >
+                  <i className="bi bi-people"></i>
+                  <span>إدارة الطلاب</span>
+                </NavLink>
 
-                    <NavLink
-                      to="/admin/department-admins"
-                      className={linkClass}
-                      onClick={handleNavigation}
-                    >
-                      <i className="bi bi-shield-lock"></i>
-                      <span>إدارة مسؤولي الأقسام</span>
-                    </NavLink>
-                  </>
-                )}
+                <NavLink
+                  to="/admin/department-admins"
+                  className={linkClass}
+                  onClick={handleNavigation}
+                >
+                  <i className="bi bi-shield-lock"></i>
+                  <span>إدارة مسؤولي الأقسام</span>
+                </NavLink>
 
                 <NavLink
                   to="/admin/subjects"
@@ -193,15 +207,6 @@ function Sidebar({ isOpen, onClose }) {
                 >
                   <i className="bi bi-journal-bookmark"></i>
                   <span>إدارة المواد</span>
-                </NavLink>
-
-                <NavLink
-                  to="/schedule"
-                  className={linkClass}
-                  onClick={handleNavigation}
-                >
-                  <i className="bi bi-calendar-week"></i>
-                  <span>إدارة الجداول</span>
                 </NavLink>
               </>
             )}
@@ -214,7 +219,6 @@ function Sidebar({ isOpen, onClose }) {
           </div>
 
           <nav className="uh-sidebar-nav">
-
             <NavLink
               to="/profile"
               className={linkClass}
@@ -241,7 +245,6 @@ function Sidebar({ isOpen, onClose }) {
               <i className="bi bi-gear"></i>
               <span>الإعدادات</span>
             </NavLink>
-
           </nav>
         </div>
 

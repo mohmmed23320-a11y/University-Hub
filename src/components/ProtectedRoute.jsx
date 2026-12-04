@@ -5,7 +5,7 @@ import { useAuth } from "../context/AuthContext";
 function ProtectedRoute({ allowedRoles }) {
   const { isAuthenticated, loading, user } = useAuth();
 
-  // Wait Until Authentication Check Finishes
+  // Wait until authentication check finishes
   if (loading) {
     return (
       <div className="d-flex justify-content-center align-items-center vh-100">
@@ -16,15 +16,26 @@ function ProtectedRoute({ allowedRoles }) {
     );
   }
 
-  // Redirect If Not Authenticated
+  // Redirect if not authenticated
   if (!isAuthenticated) {
     return <Navigate to="/login" replace />;
   }
 
-  // Check User Role
+  const validRoles = [
+    "student",
+    "department_admin",
+    "super_admin",
+  ];
+
+  // Reject unknown roles
+  if (!validRoles.includes(user?.role)) {
+    return <Navigate to="/unauthorized" replace />;
+  }
+
+  // Check allowed roles when specified
   if (
     allowedRoles &&
-    !allowedRoles.includes(user?.role)
+    !allowedRoles.includes(user.role)
   ) {
     return <Navigate to="/unauthorized" replace />;
   }

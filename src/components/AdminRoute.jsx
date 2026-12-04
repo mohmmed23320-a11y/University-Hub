@@ -2,7 +2,7 @@
 import { Navigate, Outlet } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 
-function AdminRoute() {
+function AdminRoute({ allowedRoles = ["super_admin"] }) {
   const { user, loading, isAuthenticated } = useAuth();
 
   if (loading) {
@@ -18,12 +18,6 @@ function AdminRoute() {
   if (!isAuthenticated) {
     return <Navigate to="/login" replace />;
   }
-
-  const allowedRoles = [
-    "admin",
-    "super_admin",
-    "department_admin",
-  ];
 
   if (!allowedRoles.includes(user?.role)) {
     return <Navigate to="/unauthorized" replace />;

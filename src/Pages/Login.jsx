@@ -42,17 +42,21 @@ function Login() {
         formData.password
       );
 
-      // Redirect According To User Role
-      if (
-        ["super_admin", "department_admin", "admin"].includes(
-          user.role
-        )
-      ) {
-        navigate("/admin", { replace: true });
-      } else {
-        navigate("/dashboard", { replace: true });
-      }
+      // Redirect according to the official user role
+      switch (user.role) {
+        case "super_admin":
+          navigate("/admin", { replace: true });
+          break;
 
+        case "department_admin":
+          navigate("/admin/subjects", { replace: true });
+          break;
+
+        case "student":
+        default:
+          navigate("/dashboard", { replace: true });
+          break;
+      }
     } catch (err) {
       setError(
         err.response?.data?.message ||

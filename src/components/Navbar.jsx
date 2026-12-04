@@ -32,12 +32,11 @@ function Navbar({ onToggleSidebar }) {
   const profileRef = useRef(null);
   const notificationsRef = useRef(null);
 
-  // تحديد نوع الحساب
+  // Official account roles
   const roleLabels = {
     student: "طالب جامعي",
     department_admin: "مسؤول القسم",
     super_admin: "مدير النظام",
-    admin: "مدير النظام",
   };
 
   const userRole = user?.role || "student";
@@ -46,7 +45,7 @@ function Navbar({ onToggleSidebar }) {
   const department =
     user?.managedDepartment || user?.department || "";
 
-  // عناوين الصفحات
+  // Page titles
   const pageTitles = {
     "/dashboard": "لوحة التحكم",
     "/courses": "المواد الدراسية",
@@ -57,31 +56,36 @@ function Navbar({ onToggleSidebar }) {
     "/notifications": "الإشعارات",
     "/admin": "لوحة الإدارة",
     "/admin/subjects": "إدارة المواد",
+    "/admin/students": "إدارة الطلاب",
+    "/admin/department-admins": "إدارة مسؤولي الأقسام",
     "/admin/schedule": "إدارة المحاضرات",
   };
 
   const currentTitle =
     pageTitles[location.pathname] || "University Hub";
 
-  // تسجيل الخروج
+  // Logout
   const handleLogout = () => {
     setShowProfile(false);
+    setShowNotifications(false);
     logout();
-    navigate("/login");
+    navigate("/login", { replace: true });
   };
 
-  // البحث
+  // Search
   const handleSearch = (e) => {
     e.preventDefault();
 
-    if (!search.trim()) return;
+    const searchValue = search.trim();
+
+    if (!searchValue) return;
 
     navigate(
-      `/courses?search=${encodeURIComponent(search.trim())}`
+      `/courses?search=${encodeURIComponent(searchValue)}`
     );
   };
 
-  // إغلاق القوائم عند الضغط خارجها
+  // Close dropdowns when clicking outside
   useEffect(() => {
     const handleClickOutside = (event) => {
       if (
@@ -109,13 +113,13 @@ function Navbar({ onToggleSidebar }) {
     };
   }, []);
 
-  // إغلاق القوائم عند تغيير الصفحة
+  // Close dropdowns when navigating
   useEffect(() => {
     setShowProfile(false);
     setShowNotifications(false);
   }, [location.pathname]);
 
-  // أيقونات أنواع الإشعارات
+  // Notification icons
   const notificationIcons = {
     assignment: "bi-journal-check",
     lecture: "bi-calendar-event",
@@ -124,7 +128,7 @@ function Navbar({ onToggleSidebar }) {
     default: "bi-bell",
   };
 
-  // ألوان أنواع الإشعارات
+  // Notification colors
   const notificationColors = {
     assignment: "notification-color-blue",
     lecture: "notification-color-purple",
@@ -133,14 +137,14 @@ function Navbar({ onToggleSidebar }) {
     default: "notification-color-blue",
   };
 
-  // تنسيق التاريخ
+  // Format date
   const formatDate = (date) => {
     if (!date) return "";
 
     const parsedDate = new Date(date);
 
     if (Number.isNaN(parsedDate.getTime())) {
-      return date;
+      return "";
     }
 
     return parsedDate.toLocaleDateString("ar-EG", {
@@ -149,7 +153,7 @@ function Navbar({ onToggleSidebar }) {
     });
   };
 
-  // الضغط على إشعار
+  // Notification click
   const handleNotificationClick = (notification) => {
     if (!notification.read) {
       markAsRead(notification.id);
@@ -159,15 +163,13 @@ function Navbar({ onToggleSidebar }) {
     navigate("/notifications");
   };
 
-  // أحدث 4 إشعارات
+  // Latest 4 notifications
   const recentNotifications = notifications.slice(0, 4);
 
   return (
     <nav className="top-navbar">
-
       {/* Navbar Start */}
       <div className="navbar-start">
-
         <button
           type="button"
           className="btn menu-btn d-lg-none"
@@ -181,12 +183,10 @@ function Navbar({ onToggleSidebar }) {
           <h5>{currentTitle}</h5>
           <small>مرحباً بك في University Hub</small>
         </div>
-
       </div>
 
       {/* Navbar End */}
       <div className="navbar-end">
-
         {/* Search */}
         <form
           className="navbar-search d-none d-md-flex"
@@ -232,7 +232,6 @@ function Navbar({ onToggleSidebar }) {
           className="navbar-notifications-wrapper"
           ref={notificationsRef}
         >
-
           <button
             type="button"
             className="navbar-icon-btn notification-trigger"
@@ -251,14 +250,11 @@ function Navbar({ onToggleSidebar }) {
             )}
           </button>
 
-          {/* Notifications Dropdown */}
           {showNotifications && (
             <div className="notifications-dropdown">
-
               <div className="notifications-dropdown-header">
                 <div>
                   <h6>الإشعارات</h6>
-
                   <small>
                     لديك {unreadCount} إشعار غير مقروء
                   </small>
@@ -270,7 +266,6 @@ function Navbar({ onToggleSidebar }) {
               </div>
 
               <div className="notifications-dropdown-list">
-
                 {recentNotifications.length > 0 ? (
                   recentNotifications.map((notification) => {
                     const icon =
@@ -292,7 +287,6 @@ function Navbar({ onToggleSidebar }) {
                           handleNotificationClick(notification)
                         }
                       >
-
                         <div
                           className={`notification-preview-icon ${color}`}
                         >
@@ -300,11 +294,8 @@ function Navbar({ onToggleSidebar }) {
                         </div>
 
                         <div className="notification-preview-content">
-
                           <div className="notification-preview-title">
-                            <strong>
-                              {notification.title}
-                            </strong>
+                            <strong>{notification.title}</strong>
 
                             {!notification.read && (
                               <span className="notification-unread-dot"></span>
@@ -319,9 +310,7 @@ function Navbar({ onToggleSidebar }) {
                               notification.createdAt
                             )}
                           </small>
-
                         </div>
-
                       </button>
                     );
                   })
@@ -331,7 +320,6 @@ function Navbar({ onToggleSidebar }) {
                     <p>لا توجد إشعارات حاليًا</p>
                   </div>
                 )}
-
               </div>
 
               <Link
@@ -342,10 +330,8 @@ function Navbar({ onToggleSidebar }) {
                 عرض كل الإشعارات
                 <i className="bi bi-arrow-left"></i>
               </Link>
-
             </div>
           )}
-
         </div>
 
         <div className="navbar-divider d-none d-sm-block"></div>
@@ -355,7 +341,6 @@ function Navbar({ onToggleSidebar }) {
           className="navbar-user-wrapper"
           ref={profileRef}
         >
-
           <button
             type="button"
             className="navbar-user"
@@ -364,7 +349,6 @@ function Navbar({ onToggleSidebar }) {
             }
             aria-expanded={showProfile}
           >
-
             <div className="user-avatar">
               {user?.name?.charAt(0) || "م"}
             </div>
@@ -381,13 +365,10 @@ function Navbar({ onToggleSidebar }) {
             </div>
 
             <i className="bi bi-chevron-down user-arrow"></i>
-
           </button>
 
-          {/* Profile Dropdown */}
           {showProfile && (
             <div className="profile-dropdown">
-
               <Link
                 to="/profile"
                 onClick={() => setShowProfile(false)}
@@ -413,14 +394,10 @@ function Navbar({ onToggleSidebar }) {
                 <i className="bi bi-box-arrow-left"></i>
                 تسجيل الخروج
               </button>
-
             </div>
           )}
-
         </div>
-
       </div>
-
     </nav>
   );
 }

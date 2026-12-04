@@ -48,11 +48,12 @@ function Schedule() {
   const { user } = useAuth();
   const { isDarkMode } = useTheme();
 
- const isAdmin = [
-  "admin",
-  "super_admin",
-  "department_admin",
-].includes(user?.role);
+  // Official application roles
+  const isSuperAdmin = user?.role === "super_admin";
+  const isDepartmentAdmin = user?.role === "department_admin";
+  const isStudent = user?.role === "student";
+
+  const isAdmin = isSuperAdmin || isDepartmentAdmin;
 
   const [lectures, setLectures] = useState([]);
   const [subjects, setSubjects] = useState([]);
@@ -92,35 +93,88 @@ function Schedule() {
     fetchData();
   }, []);
 
-  const displayedLectures = isAdmin
+  // Filter lectures according to the user's role.
+  const displayedLectures = isSuperAdmin
     ? lectures
-    : lectures.filter((lecture) => {
-        const matchesYear =
-          !user?.academicYear ||
-          lecture.academicYear === user.academicYear;
+    : isDepartmentAdmin
+      ? lectures.filter((lecture) => {
+          const subjectDepartment =
+            typeof lecture.subject === "object"
+              ? lecture.subject?.department
+              : null;
 
-        const matchesSemester =
-          !user?.semester ||
-          lecture.semester === user.semester;
+          const adminDepartment =
+            user?.managedDepartment || user?.department;
 
-        const subjectDepartment =
-          typeof lecture.subject === "object"
-            ? lecture.subject?.department
-            : null;
+          return (
+            !adminDepartment ||
+            !subjectDepartment ||
+            subjectDepartment === adminDepartment
+          );
+        })
+      : lectures.filter((lecture) => {
+          const matchesYear =
+            !user?.academicYear ||
+            lecture.academicYear === user.academicYear;
 
-        const matchesDepartment =
-          !subjectDepartment ||
-          !user?.department ||
-          subjectDepartment === user.department;
+          const matchesSemester =
+            !user?.semester ||
+            lecture.semester === user.semester;
 
-        return matchesYear && matchesSemester && matchesDepartment;
-      });
+          const subjectDepartment =
+            typeof lecture.subject === "object"
+              ? lecture.subject?.department
+              : null;
+
+          const matchesDepartment =
+            !subjectDepartment ||
+            !user?.department ||
+            subjectDepartment === user.department;
+
+          return (
+            matchesYear &&
+            matchesSemester &&
+            matchesDepartment
+          );
+        });
+
+  const displayedSubjects = isSuperAdmin
+    ? subjects
+    : isDepartmentAdmin
+      ? subjects.filter((subject) => {
+          const adminDepartment =
+            user?.managedDepartment || user?.department;
+
+          return (
+            !adminDepartment ||
+            subject.department === adminDepartment
+          );
+        })
+      : subjects.filter((subject) => {
+          const matchesYear =
+            !user?.academicYear ||
+            subject.academicYear === user.academicYear;
+
+          const matchesSemester =
+            !user?.semester ||
+            subject.semester === user.semester;
+
+          const matchesDepartment =
+            !user?.department ||
+            subject.department === user.department;
+
+          return (
+            matchesYear &&
+            matchesSemester &&
+            matchesDepartment
+          );
+        });
 
   const handleChange = (e) => {
     const { name, value } = e.target;
 
     if (name === "subject") {
-      const selectedSubject = subjects.find(
+      const selectedSubject = displayedSubjects.find(
         (subject) => subject._id === value
       );
 
@@ -130,7 +184,8 @@ function Schedule() {
           subject: value,
           title: selectedSubject.name,
           instructor: selectedSubject.instructor || prev.instructor,
-          academicYear: selectedSubject.academicYear || prev.academicYear,
+          academicYear:
+            selectedSubject.academicYear || prev.academicYear,
           semester: selectedSubject.semester || "First",
         }));
       } else {
@@ -148,18 +203,24 @@ function Schedule() {
   };
 
   const handleAdd = () => {
+    if (!isAdmin) return;
+
     setEditingLecture(null);
+
     setFormData({
       ...emptyForm,
-      academicYear: user?.academicYear || "",
+      academicYear: isStudent ? user?.academicYear || "" : "",
       semester: user?.semester || "First",
     });
+
     setError("");
     setSuccess("");
     setShowForm(true);
   };
 
   const handleEdit = (lecture) => {
+    if (!isAdmin) return;
+
     setEditingLecture(lecture);
 
     setFormData({
@@ -354,7 +415,7 @@ function Schedule() {
             </div>
             <div>
               <span>المواد الدراسية</span>
-              <strong>{subjects.length}</strong>
+              <strong>{displayedSubjects.length}</strong>
             </div>
           </div>
         </div>
@@ -419,14 +480,14 @@ function Schedule() {
                       required
                     >
                       <option value="">اختر المادة</option>
-                      {subjects.map((subject) => (
+                      {displayedSubjects.map((subject) => (
                         <option key={subject._id} value={subject._id}>
                           {subject.name} - {subject.code}
                         </option>
                       ))}
                     </select>
 
-                    {subjects.length === 0 && (
+                    {displayedSubjects.length === 0 && (
                       <small className="schedule-field-error">
                         لا توجد مواد مسجلة. أضف مادة أولاً.
                       </small>
@@ -552,7 +613,7 @@ function Schedule() {
                   <button
                     type="submit"
                     className="schedule-add-btn"
-                    disabled={saving || subjects.length === 0}
+                    disabled={saving || displayedSubjects.length === 0}
                   >
                     {saving ? (
                       <>
@@ -643,6 +704,7 @@ function Schedule() {
                             </div>
 
                             <h6>{getSubjectName(lecture)}</h6>
+
                             <p className="lecture-instructor">
                               <i className="bi bi-person"></i>
                               {lecture.instructor}
@@ -653,6 +715,7 @@ function Schedule() {
                                 <i className="bi bi-geo-alt"></i>
                                 {lecture.location}
                               </span>
+
                               <span>
                                 <i className="bi bi-bookmark"></i>
                                 {getSemesterLabel(lecture.semester)}
@@ -698,7 +761,9 @@ function Schedule() {
               <div className="schedule-empty-icon">
                 <i className="bi bi-calendar2-week"></i>
               </div>
+
               <h5>الجدول فارغ حالياً</h5>
+
               <p>
                 {isAdmin
                   ? "ابدأ بإضافة أول محاضرة إلى الجدول الجامعي."
