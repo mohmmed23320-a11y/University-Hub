@@ -48,7 +48,11 @@ function Schedule() {
   const { user } = useAuth();
   const { isDarkMode } = useTheme();
 
-  const isAdmin = user?.role === "admin";
+ const isAdmin = [
+  "admin",
+  "super_admin",
+  "department_admin",
+].includes(user?.role);
 
   const [lectures, setLectures] = useState([]);
   const [subjects, setSubjects] = useState([]);

@@ -18,9 +18,12 @@ import Tasks from "./Pages/Tasks";
 import Profile from "./Pages/Profile";
 import Settings from "./Pages/Settings";
 import Notifications from "./Pages/Notifications";
+
 import AdminSubjects from "./Pages/AdminSubjects";
 import AdminDashboard from "./Pages/AdminDashboard";
 import AdminStudents from "./Pages/AdminStudents";
+import DepartmentAdmins from "./Pages/DepartmentAdmins";
+
 import Unauthorized from "./Pages/Unauthorized";
 
 function App() {
@@ -38,54 +41,107 @@ function App() {
       <Route element={<ProtectedRoute />}>
         <Route
           path="/dashboard"
-          element={<DashboardLayout><Dashboard /></DashboardLayout>}
+          element={
+            <DashboardLayout>
+              <Dashboard />
+            </DashboardLayout>
+          }
         />
 
         <Route
           path="/courses"
-          element={<DashboardLayout><Courses /></DashboardLayout>}
+          element={
+            <DashboardLayout>
+              <Courses />
+            </DashboardLayout>
+          }
         />
 
         <Route
           path="/schedule"
-          element={<DashboardLayout><Schedule /></DashboardLayout>}
+          element={
+            <DashboardLayout>
+              <Schedule />
+            </DashboardLayout>
+          }
         />
 
         <Route
           path="/tasks"
-          element={<DashboardLayout><Tasks /></DashboardLayout>}
+          element={
+            <DashboardLayout>
+              <Tasks />
+            </DashboardLayout>
+          }
         />
 
         <Route
           path="/profile"
-          element={<DashboardLayout><Profile /></DashboardLayout>}
+          element={
+            <DashboardLayout>
+              <Profile />
+            </DashboardLayout>
+          }
         />
 
         <Route
           path="/settings"
-          element={<DashboardLayout><Settings /></DashboardLayout>}
+          element={
+            <DashboardLayout>
+              <Settings />
+            </DashboardLayout>
+          }
         />
 
         <Route
           path="/notifications"
-          element={<DashboardLayout><Notifications /></DashboardLayout>}
+          element={
+            <DashboardLayout>
+              <Notifications />
+            </DashboardLayout>
+          }
         />
 
         {/* Admin Routes */}
         <Route element={<AdminRoute />}>
+          {/* Super Admin Overview */}
           <Route
             path="/admin"
-            element={<DashboardLayout><AdminDashboard /></DashboardLayout>}
+            element={
+              <DashboardLayout>
+                <AdminDashboard />
+              </DashboardLayout>
+            }
           />
 
+          {/* Department Admin Management */}
+          <Route
+            path="/admin/department-admins"
+            element={
+              <DashboardLayout>
+                <DepartmentAdmins />
+              </DashboardLayout>
+            }
+          />
+
+          {/* Subjects Management */}
           <Route
             path="/admin/subjects"
-            element={<DashboardLayout><AdminSubjects /></DashboardLayout>}
+            element={
+              <DashboardLayout>
+                <AdminSubjects />
+              </DashboardLayout>
+            }
           />
 
+          {/* Students Management */}
           <Route
             path="/admin/students"
-            element={<DashboardLayout><AdminStudents /></DashboardLayout>}
+            element={
+              <DashboardLayout>
+                <AdminStudents />
+              </DashboardLayout>
+            }
           />
         </Route>
       </Route>
