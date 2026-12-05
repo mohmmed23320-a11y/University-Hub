@@ -1,3 +1,4 @@
+
 import { useCallback, useEffect, useState } from "react";
 import { useAuth } from "../context/AuthContext";
 import {
@@ -5,177 +6,476 @@ import {
   createResource,
   deleteResource,
 } from "../services/resourceService";
+import { getAllSubjects } from "../services/subjectService";
 
 function Resources() {
   const { user } = useAuth();
-  const isAdmin = ["super_admin", "department_admin"].includes(user?.role);
+
+  const isAdmin = ["super_admin", "department_admin"].includes(
+    user?.role
+  );
   const isSuperAdmin = user?.role === "super_admin";
+
   const [resources, setResources] = useState([]);
+  const [subjects, setSubjects] = useState([]);
+
   const [loading, setLoading] = useState(true);
+  const [subjectsLoading, setSubjectsLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [deletingId, setDeletingId] = useState("");
+
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
+
   const [form, setForm] = useState({
     title: "",
     description: "",
-    department: user?.managedDepartment || user?.department || "",
+    subject: "",
     academicYear: "",
+    semester: "",
+    type: "Other",
     file: null,
   });
+
+  // ==================================
+  // Fetch Resources
+  // ==================================
 
   const fetchResources = useCallback(async () => {
     try {
       setLoading(true);
-      setError("");
+
       const data = await getAllResources();
-      setResources(data.resources);
+
+      setResources(
+        Array.isArray(data?.resources) ? data.resources : []
+      );
     } catch (err) {
-      setError(err.response?.data?.message || "تعذر تحميل الموارد الدراسية");
+      setError(
+        err.response?.data?.message ||
+          "تعذر تحميل الموارد الدراسية"
+      );
     } finally {
       setLoading(false);
     }
   }, []);
 
+  // ==================================
+  // Fetch Subjects
+  // ==================================
+
+  const fetchSubjects = useCallback(async () => {
+    if (!isAdmin) return;
+
+    try {
+      setSubjectsLoading(true);
+
+      const data = await getAllSubjects();
+
+      const subjectList = Array.isArray(data)
+        ? data
+        : Array.isArray(data?.subjects)
+          ? data.subjects
+          : Array.isArray(data?.data?.subjects)
+            ? data.data.subjects
+            : [];
+
+      setSubjects(subjectList);
+    } catch (err) {
+      setError(
+        err.response?.data?.message ||
+          "تعذر تحميل المواد الدراسية"
+      );
+    } finally {
+      setSubjectsLoading(false);
+    }
+  }, [isAdmin]);
+
   useEffect(() => {
     fetchResources();
-  }, [fetchResources]);
+    fetchSubjects();
+  }, [fetchResources, fetchSubjects]);
+
+  // ==================================
+  // Handle Subject Selection
+  // ==================================
+
+  const handleSubjectChange = (subjectId) => {
+    const selectedSubject = subjects.find(
+      (subject) => subject._id === subjectId
+    );
+
+    setForm((prev) => ({
+      ...prev,
+      subject: subjectId,
+      academicYear: selectedSubject?.academicYear || "",
+      semester: selectedSubject?.semester || "",
+    }));
+  };
+
+  // ==================================
+  // Create Resource
+  // ==================================
 
   const handleSubmit = async (event) => {
     event.preventDefault();
-    if (!form.title.trim() || !form.file) {
-      setError("أدخل اسم المورد واختر الملف المطلوب رفعه");
+
+    setError("");
+    setSuccess("");
+
+    if (
+      !form.title.trim() ||
+      !form.subject ||
+      !form.academicYear ||
+      !form.file
+    ) {
+      setError(
+        "من فضلك أدخل اسم المورد واختر المادة والسنة الدراسية والملف"
+      );
+      return;
+    }
+
+    const selectedSubject = subjects.find(
+      (subject) => subject._id === form.subject
+    );
+
+    if (!selectedSubject) {
+      setError("المادة المختارة غير موجودة");
       return;
     }
 
     const payload = new FormData();
+
     payload.append("title", form.title.trim());
     payload.append("description", form.description.trim());
+    payload.append("subject", form.subject);
+    payload.append("academicYear", form.academicYear);
+    payload.append("semester", form.semester || selectedSubject.semester || "");
+    payload.append("type", form.type);
     payload.append("file", form.file);
-
-    if (isSuperAdmin && form.department.trim()) {
-      payload.append("department", form.department.trim());
-    }
-    if (form.academicYear) payload.append("academicYear", form.academicYear);
 
     try {
       setSaving(true);
-      setError("");
-      setSuccess("");
+
       await createResource(payload);
-      setForm((prev) => ({
-        ...prev,
+
+      setForm({
         title: "",
         description: "",
+        subject: "",
         academicYear: "",
+        semester: "",
+        type: "Other",
         file: null,
-      }));
-      const fileInput = document.getElementById("resource-file-input");
-      if (fileInput) fileInput.value = "";
+      });
+
+      const fileInput = document.getElementById(
+        "resource-file-input"
+      );
+
+      if (fileInput) {
+        fileInput.value = "";
+      }
+
       setSuccess("تم رفع المورد بنجاح");
+
       await fetchResources();
     } catch (err) {
-      setError(err.response?.data?.message || "تعذر رفع المورد");
+      setError(
+        err.response?.data?.message ||
+          "تعذر رفع المورد"
+      );
     } finally {
       setSaving(false);
     }
   };
 
+  // ==================================
+  // Delete Resource
+  // ==================================
+
   const handleDelete = async (resource) => {
     if (!window.confirm("هل تريد حذف هذا المورد؟")) return;
+
     try {
       setDeletingId(resource._id);
       setError("");
+      setSuccess("");
+
       await deleteResource(resource._id);
-      setResources((prev) => prev.filter((item) => item._id !== resource._id));
-      setSuccess("تم حذف المورد");
+
+      setResources((prev) =>
+        prev.filter((item) => item._id !== resource._id)
+      );
+
+      setSuccess("تم حذف المورد بنجاح");
     } catch (err) {
-      setError(err.response?.data?.message || "تعذر حذف المورد");
+      setError(
+        err.response?.data?.message ||
+          "تعذر حذف المورد"
+      );
     } finally {
       setDeletingId("");
     }
   };
 
+  // ==================================
+  // Helpers
+  // ==================================
+
   const getFileUrl = (resource) =>
-    resource.fileUrl || resource.url || resource.secure_url || resource.file?.url || "";
+    resource.fileUrl ||
+    resource.url ||
+    resource.secure_url ||
+    resource.file?.url ||
+    "";
+
+  const getSubjectName = (resource) => {
+    if (resource.subject && typeof resource.subject === "object") {
+      return resource.subject.name || "مادة غير محددة";
+    }
+
+    return "مادة غير محددة";
+  };
+
+  // ==================================
+  // Render
+  // ==================================
 
   return (
     <div className="container-fluid" dir="rtl">
       <div className="d-flex justify-content-between align-items-center flex-wrap gap-3 mb-4">
         <div>
-          <h3 className="fw-bold mb-1">الموارد الدراسية</h3>
-          <p className="text-muted mb-0">ملفات ومراجع تساعدك في دراستك</p>
+          <h3 className="fw-bold mb-1">
+            الموارد الدراسية
+          </h3>
+
+          <p className="text-muted mb-0">
+            ملفات ومراجع تساعدك في دراستك
+          </p>
         </div>
-        <button className="btn btn-outline-primary" onClick={fetchResources} disabled={loading}>
-          <i className="bi bi-arrow-clockwise ms-1"></i> تحديث
+
+        <button
+          className="btn btn-outline-primary"
+          onClick={fetchResources}
+          disabled={loading}
+        >
+          <i className="bi bi-arrow-clockwise ms-1"></i>
+          تحديث
         </button>
       </div>
 
-      {error && <div className="alert alert-danger">{error}</div>}
-      {success && <div className="alert alert-success">{success}</div>}
+      {error && (
+        <div className="alert alert-danger">
+          {error}
+        </div>
+      )}
+
+      {success && (
+        <div className="alert alert-success">
+          {success}
+        </div>
+      )}
+
+      {/* Upload Form */}
 
       {isAdmin && (
         <div className="card border-0 shadow-sm mb-4">
           <div className="card-body p-4">
-            <h5 className="fw-bold mb-3">رفع مورد دراسي جديد</h5>
+            <h5 className="fw-bold mb-3">
+              رفع مورد دراسي جديد
+            </h5>
+
             <form onSubmit={handleSubmit}>
               <div className="row g-3">
+                {/* Title */}
+
                 <div className="col-md-6">
-                  <label className="form-label">اسم المورد</label>
+                  <label className="form-label">
+                    اسم المورد
+                  </label>
+
                   <input
+                    type="text"
                     className="form-control"
                     value={form.title}
-                    onChange={(e) => setForm((prev) => ({ ...prev, title: e.target.value }))}
+                    onChange={(e) =>
+                      setForm((prev) => ({
+                        ...prev,
+                        title: e.target.value,
+                      }))
+                    }
+                    placeholder="مثال: محاضرة الوحدة الأولى"
                     required
                   />
                 </div>
+
+                {/* Subject */}
+
                 <div className="col-md-6">
-                  <label className="form-label">الملف</label>
+                  <label className="form-label">
+                    المادة الدراسية
+                  </label>
+
+                  <select
+                    className="form-select"
+                    value={form.subject}
+                    onChange={(e) =>
+                      handleSubjectChange(e.target.value)
+                    }
+                    required
+                    disabled={subjectsLoading}
+                  >
+                    <option value="">
+                      {subjectsLoading
+                        ? "جاري تحميل المواد..."
+                        : "اختر المادة"}
+                    </option>
+
+                    {subjects.map((subject) => (
+                      <option
+                        key={subject._id}
+                        value={subject._id}
+                      >
+                        {subject.name}
+                        {subject.code
+                          ? ` - ${subject.code}`
+                          : ""}
+                      </option>
+                    ))}
+                  </select>
+
+                  {!subjectsLoading && subjects.length === 0 && (
+                    <small className="text-danger d-block mt-1">
+                      لا توجد مواد متاحة للرفع
+                    </small>
+                  )}
+                </div>
+
+                {/* Academic Year */}
+
+                <div className="col-md-6">
+                  <label className="form-label">
+                    السنة الدراسية
+                  </label>
+
+                  <input
+                    type="text"
+                    className="form-control"
+                    value={form.academicYear}
+                    readOnly
+                    placeholder="تتحدد تلقائيًا عند اختيار المادة"
+                    required
+                  />
+                </div>
+
+                {/* Semester */}
+
+                <div className="col-md-6">
+                  <label className="form-label">
+                    الفصل الدراسي
+                  </label>
+
+                  <input
+                    type="text"
+                    className="form-control"
+                    value={form.semester}
+                    readOnly
+                    placeholder="يتحدد تلقائيًا عند اختيار المادة"
+                  />
+                </div>
+
+                {/* Resource Type */}
+
+                <div className="col-md-6">
+                  <label className="form-label">
+                    نوع المورد
+                  </label>
+
+                  <select
+                    className="form-select"
+                    value={form.type}
+                    onChange={(e) =>
+                      setForm((prev) => ({
+                        ...prev,
+                        type: e.target.value,
+                      }))
+                    }
+                  >
+                    <option value="Other">أخرى</option>
+                    <option value="Lecture">محاضرة</option>
+                    <option value="Book">كتاب</option>
+                    <option value="Summary">ملخص</option>
+                    <option value="Exam">امتحان</option>
+                    <option value="Reference">مرجع</option>
+                  </select>
+                </div>
+
+                {/* File */}
+
+                <div className="col-md-6">
+                  <label className="form-label">
+                    الملف
+                  </label>
+
                   <input
                     id="resource-file-input"
                     type="file"
                     className="form-control"
-                    onChange={(e) => setForm((prev) => ({ ...prev, file: e.target.files?.[0] || null }))}
+                    onChange={(e) =>
+                      setForm((prev) => ({
+                        ...prev,
+                        file: e.target.files?.[0] || null,
+                      }))
+                    }
                     required
                   />
                 </div>
+
+                {/* Description */}
+
                 <div className="col-12">
-                  <label className="form-label">الوصف</label>
+                  <label className="form-label">
+                    الوصف
+                  </label>
+
                   <textarea
                     className="form-control"
-                    rows="2"
+                    rows="3"
                     value={form.description}
-                    onChange={(e) => setForm((prev) => ({ ...prev, description: e.target.value }))}
+                    onChange={(e) =>
+                      setForm((prev) => ({
+                        ...prev,
+                        description: e.target.value,
+                      }))
+                    }
+                    placeholder="وصف مختصر للمورد الدراسي..."
                   />
                 </div>
-                {isSuperAdmin && (
-                  <div className="col-md-6">
-                    <label className="form-label">القسم</label>
-                    <input
-                      className="form-control"
-                      value={form.department}
-                      onChange={(e) => setForm((prev) => ({ ...prev, department: e.target.value }))}
-                      placeholder="اسم القسم"
-                    />
-                  </div>
-                )}
-                <div className="col-md-6">
-                  <label className="form-label">السنة الدراسية (اختياري)</label>
-                  <select
-                    className="form-select"
-                    value={form.academicYear}
-                    onChange={(e) => setForm((prev) => ({ ...prev, academicYear: e.target.value }))}
-                  >
-                    <option value="">كل السنوات</option>
-                    <option value="First Year">الفرقة الأولى</option>
-                    <option value="Second Year">الفرقة الثانية</option>
-                    <option value="Third Year">الفرقة الثالثة</option>
-                    <option value="Fourth Year">الفرقة الرابعة</option>
-                  </select>
-                </div>
+
+                {/* Submit */}
+
                 <div className="col-12">
-                  <button className="btn btn-primary" type="submit" disabled={saving}>
-                    {saving ? "جاري الرفع..." : "رفع المورد"}
+                  <button
+                    className="btn btn-primary"
+                    type="submit"
+                    disabled={
+                      saving ||
+                      subjectsLoading ||
+                      subjects.length === 0
+                    }
+                  >
+                    {saving ? (
+                      <>
+                        <span className="spinner-border spinner-border-sm ms-2"></span>
+                        جاري الرفع...
+                      </>
+                    ) : (
+                      <>
+                        <i className="bi bi-cloud-arrow-up ms-1"></i>
+                        رفع المورد
+                      </>
+                    )}
                   </button>
                 </div>
               </div>
@@ -184,47 +484,103 @@ function Resources() {
         </div>
       )}
 
+      {/* Resources List */}
+
       {loading ? (
         <div className="text-center py-5">
-          <div className="spinner-border text-primary" role="status"></div>
-          <p className="text-muted mt-2">جاري تحميل الموارد...</p>
+          <div
+            className="spinner-border text-primary"
+            role="status"
+          ></div>
+
+          <p className="text-muted mt-2">
+            جاري تحميل الموارد...
+          </p>
         </div>
-      ) : resources.length ? (
+      ) : resources.length > 0 ? (
         <div className="row g-3">
           {resources.map((resource) => {
             const fileUrl = getFileUrl(resource);
+
             return (
-              <div className="col-md-6 col-xl-4" key={resource._id}>
+              <div
+                className="col-md-6 col-xl-4"
+                key={resource._id}
+              >
                 <div className="card border-0 shadow-sm h-100">
                   <div className="card-body d-flex flex-column">
                     <div className="d-flex align-items-start justify-content-between gap-2 mb-2">
                       <div className="rounded-3 bg-primary-subtle text-primary p-3">
                         <i className="bi bi-file-earmark-text fs-4"></i>
                       </div>
+
                       {isAdmin && (
                         <button
                           className="btn btn-sm btn-outline-danger"
-                          onClick={() => handleDelete(resource)}
-                          disabled={deletingId === resource._id}
+                          onClick={() =>
+                            handleDelete(resource)
+                          }
+                          disabled={
+                            deletingId === resource._id
+                          }
                           aria-label="حذف المورد"
                         >
                           <i className="bi bi-trash"></i>
                         </button>
                       )}
                     </div>
-                    <h5 className="fw-bold">{resource.title || resource.name || "مورد دراسي"}</h5>
-                    {resource.description && <p className="text-muted">{resource.description}</p>}
+
+                    <h5 className="fw-bold">
+                      {resource.title ||
+                        resource.name ||
+                        "مورد دراسي"}
+                    </h5>
+
+                    {resource.description && (
+                      <p className="text-muted">
+                        {resource.description}
+                      </p>
+                    )}
+
                     <div className="small text-muted mb-3">
-                      {resource.department && <div>القسم: {resource.department}</div>}
-                      {resource.academicYear && <div>السنة: {resource.academicYear}</div>}
+                      <div>
+                        المادة: {getSubjectName(resource)}
+                      </div>
+
+                      {resource.academicYear && (
+                        <div>
+                          السنة: {resource.academicYear}
+                        </div>
+                      )}
+
+                      {resource.semester && (
+                        <div>
+                          الفصل الدراسي: {resource.semester}
+                        </div>
+                      )}
+
+                      {resource.subject?.department && (
+                        <div>
+                          القسم: {resource.subject.department}
+                        </div>
+                      )}
                     </div>
+
                     <div className="mt-auto">
                       {fileUrl ? (
-                        <a className="btn btn-outline-primary w-100" href={fileUrl} target="_blank" rel="noreferrer">
-                          <i className="bi bi-download ms-1"></i> فتح / تحميل الملف
+                        <a
+                          className="btn btn-outline-primary w-100"
+                          href={fileUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                        >
+                          <i className="bi bi-download ms-1"></i>
+                          فتح / تحميل الملف
                         </a>
                       ) : (
-                        <span className="text-muted small">رابط الملف غير متاح</span>
+                        <span className="text-muted small">
+                          رابط الملف غير متاح
+                        </span>
                       )}
                     </div>
                   </div>
@@ -237,7 +593,10 @@ function Resources() {
         <div className="card border-0 shadow-sm">
           <div className="card-body text-center py-5">
             <i className="bi bi-folder2-open fs-1 text-muted"></i>
-            <h5 className="mt-3">لا توجد موارد دراسية حتى الآن</h5>
+
+            <h5 className="mt-3">
+              لا توجد موارد دراسية حتى الآن
+            </h5>
           </div>
         </div>
       )}

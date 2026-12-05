@@ -1,8 +1,10 @@
+
 import api from "./api";
 
 export const getAllResources = async () => {
   const response = await api.get("/resources");
   const data = response.data;
+
   return {
     ...data,
     resources: Array.isArray(data)
@@ -14,20 +16,12 @@ export const getAllResources = async () => {
 };
 
 export const createResource = async (resourceData) => {
-  const response = await api.post("/resources", resourceData, {
-    headers: resourceData instanceof FormData
-      ? { "Content-Type": "multipart/form-data" }
-      : undefined,
-  });
+  const response = await api.post("/resources", resourceData);
   return response.data;
 };
 
 export const updateResource = async (id, resourceData) => {
-  const response = await api.put(`/resources/${id}`, resourceData, {
-    headers: resourceData instanceof FormData
-      ? { "Content-Type": "multipart/form-data" }
-      : undefined,
-  });
+  const response = await api.put(`/resources/${id}`, resourceData);
   return response.data;
 };
 
