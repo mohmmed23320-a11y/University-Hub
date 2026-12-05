@@ -20,10 +20,18 @@ function Settings() {
 
   // Save Notification Settings
   useEffect(() => {
+    let currentSettings = {};
+    try {
+      currentSettings = JSON.parse(localStorage.getItem("appSettings") || "{}");
+    } catch {
+      currentSettings = {};
+    }
+
     localStorage.setItem(
       "appSettings",
-      JSON.stringify({ notifications })
+      JSON.stringify({ ...currentSettings, notifications })
     );
+    window.dispatchEvent(new Event("app-settings-updated"));
   }, [notifications]);
 
   // Handle Notification Toggle

@@ -1,32 +1,48 @@
-
 import api from "./api";
 
-// Get My Tasks
+const unwrap = (response) => response?.data ?? {};
+
 export const getMyTasks = async () => {
   const response = await api.get("/tasks");
-  return response.data;
+  const data = unwrap(response);
+  return {
+    ...data,
+    tasks: Array.isArray(data.tasks)
+      ? data.tasks
+      : Array.isArray(data)
+        ? data
+        : [],
+  };
 };
 
-// Create Task
 export const createTask = async (taskData) => {
   const response = await api.post("/tasks", taskData);
-  return response.data;
+  return unwrap(response);
 };
 
-// Update Task
 export const updateTask = async (id, taskData) => {
   const response = await api.put(`/tasks/${id}`, taskData);
-  return response.data;
+  return unwrap(response);
 };
 
-// Delete Task
 export const deleteTask = async (id) => {
   const response = await api.delete(`/tasks/${id}`);
-  return response.data;
+  return unwrap(response);
 };
 
-// Get Academic Task Progress
+// Available to department admins and the super admin for academic tasks.
 export const getTaskProgress = async (taskId) => {
   const response = await api.get(`/tasks/${taskId}/progress`);
-  return response.data;
+  const data = unwrap(response);
+  return {
+    ...data,
+    summary: data.summary || {
+      totalStudents: 0,
+      completed: 0,
+      inProgress: 0,
+      pending: 0,
+      completionPercentage: 0,
+    },
+    students: Array.isArray(data.students) ? data.students : [],
+  };
 };

@@ -14,8 +14,6 @@ function Sidebar({ isOpen, onClose }) {
   const isSuperAdmin = role === "super_admin";
   const isDepartmentAdmin = role === "department_admin";
 
-  const isAdmin = isSuperAdmin || isDepartmentAdmin;
-
   const roleLabel = {
     super_admin: "Super Administrator",
     department_admin: "Department Administrator",
@@ -56,7 +54,6 @@ function Sidebar({ isOpen, onClose }) {
         } ${isOpen ? "uh-sidebar-open" : ""}`}
         dir="rtl"
       >
-        {/* Brand */}
         <div className="uh-sidebar-brand">
           <div className="uh-brand-icon">
             <i className="bi bi-mortarboard-fill"></i>
@@ -77,7 +74,6 @@ function Sidebar({ isOpen, onClose }) {
           </button>
         </div>
 
-        {/* User Profile */}
         <div className="uh-sidebar-user">
           <div className="uh-user-avatar">
             {getInitials(user?.name)}
@@ -85,10 +81,7 @@ function Sidebar({ isOpen, onClose }) {
 
           <div className="uh-user-info">
             <strong>{user?.name || "المستخدم"}</strong>
-
-            <span>
-              {roleLabel[role] || "User"}
-            </span>
+            <span>{roleLabel[role] || "User"}</span>
           </div>
 
           {isSuperAdmin && (
@@ -98,15 +91,12 @@ function Sidebar({ isOpen, onClose }) {
           )}
         </div>
 
-        {/* Navigation */}
         <div className="uh-sidebar-content">
           <div className="uh-sidebar-section-title">
             القائمة الرئيسية
           </div>
 
           <nav className="uh-sidebar-nav">
-
-            {/* Student Links */}
             {isStudent && (
               <>
                 <NavLink
@@ -147,7 +137,6 @@ function Sidebar({ isOpen, onClose }) {
               </>
             )}
 
-            {/* Department Admin Links */}
             {isDepartmentAdmin && (
               <>
                 <NavLink
@@ -157,6 +146,15 @@ function Sidebar({ isOpen, onClose }) {
                 >
                   <i className="bi bi-journal-bookmark"></i>
                   <span>إدارة مواد القسم</span>
+                </NavLink>
+
+                <NavLink
+                  to="/schedule"
+                  className={linkClass}
+                  onClick={handleNavigation}
+                >
+                  <i className="bi bi-calendar-plus"></i>
+                  <span>إضافة جدول</span>
                 </NavLink>
 
                 <NavLink
@@ -170,7 +168,6 @@ function Sidebar({ isOpen, onClose }) {
               </>
             )}
 
-            {/* Super Admin Links */}
             {isSuperAdmin && (
               <>
                 <NavLink
@@ -208,8 +205,26 @@ function Sidebar({ isOpen, onClose }) {
                   <i className="bi bi-journal-bookmark"></i>
                   <span>إدارة المواد</span>
                 </NavLink>
+
+                <NavLink
+                  to="/schedule"
+                  className={linkClass}
+                  onClick={handleNavigation}
+                >
+                  <i className="bi bi-calendar-plus"></i>
+                  <span>إضافة جدول</span>
+                </NavLink>
               </>
             )}
+
+            <NavLink
+              to="/resources"
+              className={linkClass}
+              onClick={handleNavigation}
+            >
+              <i className="bi bi-folder2-open"></i>
+              <span>الموارد الدراسية</span>
+            </NavLink>
           </nav>
 
           <div className="uh-sidebar-divider"></div>
@@ -248,7 +263,6 @@ function Sidebar({ isOpen, onClose }) {
           </nav>
         </div>
 
-        {/* Footer */}
         <div className="uh-sidebar-footer">
           <div className="uh-footer-icon">
             <i className="bi bi-stars"></i>

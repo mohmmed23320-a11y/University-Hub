@@ -18,6 +18,7 @@ import Tasks from "./Pages/Tasks";
 import Profile from "./Pages/Profile";
 import Settings from "./Pages/Settings";
 import Notifications from "./Pages/Notifications";
+import Resources from "./Pages/Resources";
 
 import AdminSubjects from "./Pages/AdminSubjects";
 import AdminDashboard from "./Pages/AdminDashboard";
@@ -98,6 +99,15 @@ function App() {
           element={
             <DashboardLayout>
               <Notifications />
+            </DashboardLayout>
+          }
+        />
+
+        <Route
+          path="/resources"
+          element={
+            <DashboardLayout>
+              <Resources />
             </DashboardLayout>
           }
         />

@@ -1,5 +1,5 @@
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useAuth } from "../context/AuthContext";
 import { updateProfile } from "../services/authService";
 
@@ -30,6 +30,20 @@ function Profile() {
   const [message, setMessage] = useState("");
   const [messageType, setMessageType] = useState("success");
   const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    setFormData({
+      name: user?.name || "",
+      department: user?.department || "",
+      academicYear: user?.academicYear || "",
+      semester: user?.semester || "First",
+    });
+  }, [
+    user?.name,
+    user?.department,
+    user?.academicYear,
+    user?.semester,
+  ]);
 
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -138,7 +152,7 @@ function Profile() {
 
               <p className="mb-2">
                 <strong>القسم:</strong>{" "}
-                {user?.department || "غير محدد"}
+                {user?.managedDepartment || user?.department || "غير محدد"}
               </p>
 
               <p className="mb-2">

@@ -54,6 +54,7 @@ function Navbar({ onToggleSidebar }) {
     "/profile": "الملف الشخصي",
     "/settings": "الإعدادات",
     "/notifications": "الإشعارات",
+    "/resources": "الموارد الدراسية",
     "/admin": "لوحة الإدارة",
     "/admin/subjects": "إدارة المواد",
     "/admin/students": "إدارة الطلاب",

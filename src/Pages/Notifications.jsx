@@ -14,7 +14,7 @@ function Notifications() {
     deleteAll,
     loading,
     error,
-    fetchNotifications,
+    refreshNotifications,
   } = useNotifications();
 
   const [activeFilter, setActiveFilter] = useState("all");
@@ -260,7 +260,7 @@ function Notifications() {
 
           <button
             className="btn btn-outline-danger btn-sm"
-            onClick={fetchNotifications}
+            onClick={refreshNotifications}
           >
             <i className="bi bi-arrow-clockwise ms-1"></i>
             إعادة المحاولة

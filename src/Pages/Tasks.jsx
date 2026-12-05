@@ -36,6 +36,9 @@ const statusLabels = {
   Completed: "مكتملة",
 };
 
+const getTaskStatus = (task) =>
+  task?.completionStatus || task?.studentStatus || task?.status || "Pending";
+
 function Tasks() {
   const { addNotification } = useNotifications();
   const { user } = useAuth();
@@ -73,7 +76,7 @@ function Tasks() {
 
       const response = await getMyTasks();
 
-      setTasks(response.tasks || []);
+      setTasks(Array.isArray(response.tasks) ? response.tasks : []);
     } catch (err) {
       console.error("Fetch Tasks Error:", err);
 
@@ -140,6 +143,7 @@ function Tasks() {
         description: formData.description.trim(),
         dueDate: formData.dueDate || null,
         priority: formData.priority,
+        type: isStudent ? "personal" : "academic",
       };
 
       if (isSuperAdmin && !editingTask) {
@@ -257,8 +261,11 @@ function Tasks() {
   // ==================================
 
   const toggleComplete = async (task) => {
+    const currentStatus =
+      task.completionStatus || task.studentStatus || task.status;
+
     const newStatus =
-      task.status === "Completed"
+      currentStatus === "Completed"
         ? "Pending"
         : "Completed";
 
@@ -276,9 +283,16 @@ function Tasks() {
             item._id === task._id
               ? {
                   ...item,
-                  status: response.completion.status,
-                  completionId: response.completion._id,
-                  completedAt: response.completion.completedAt,
+                  status:
+                    response.completion?.status ||
+                    response.status ||
+                    newStatus,
+                  completionStatus:
+                    response.completion?.status ||
+                    response.status ||
+                    newStatus,
+                  completionId: response.completion?._id,
+                  completedAt: response.completion?.completedAt,
                 }
               : item
           )
@@ -336,7 +350,19 @@ function Tasks() {
 
       const response = await getTaskProgress(task._id);
 
-      setProgressData(response);
+      setProgressData({
+        ...response,
+        summary: response.summary || {
+          totalStudents: 0,
+          completed: 0,
+          inProgress: 0,
+          pending: 0,
+          completionPercentage: 0,
+        },
+        students: Array.isArray(response.students)
+          ? response.students
+          : [],
+      });
     } catch (err) {
       console.error("Task Progress Error:", err);
 
@@ -384,7 +410,7 @@ function Tasks() {
     }
 
     tasks.forEach((task) => {
-      if (task.status === "Completed" || !task.dueDate) {
+      if (getTaskStatus(task) === "Completed" || !task.dueDate) {
         return;
       }
 
@@ -446,7 +472,7 @@ function Tasks() {
   );
 
   const completedTasks = tasks.filter(
-    (task) => task.status === "Completed"
+    (task) => getTaskStatus(task) === "Completed"
   ).length;
 
   const pendingTasks = tasks.length - completedTasks;
@@ -717,7 +743,7 @@ function Tasks() {
 
                     <h5
                       className={`fw-bold ${
-                        task.status === "Completed"
+                        (task.completionStatus || task.studentStatus || task.status) === "Completed"
                           ? "text-decoration-line-through text-muted"
                           : ""
                       }`}
@@ -751,14 +777,14 @@ function Tasks() {
                       <span className="text-muted">الحالة:</span>{" "}
                       <span
                         className={
-                          task.status === "Completed"
+                          (task.completionStatus || task.studentStatus || task.status) === "Completed"
                             ? "text-success"
-                            : task.status === "In Progress"
+                            : (task.completionStatus || task.studentStatus || task.status) === "In Progress"
                               ? "text-primary"
                               : "text-warning"
                         }
                       >
-                        {statusLabels[task.status] || "قيد الانتظار"}
+                        {statusLabels[task.completionStatus || task.studentStatus || task.status] || "قيد الانتظار"}
                       </span>
                     </p>
 
@@ -775,7 +801,7 @@ function Tasks() {
                       {canComplete && (
                         <button
                           className={`btn btn-sm ${
-                            task.status === "Completed"
+                            (task.completionStatus || task.studentStatus || task.status) === "Completed"
                               ? "btn-outline-secondary"
                               : "btn-outline-success"
                           }`}
@@ -784,7 +810,7 @@ function Tasks() {
                         >
                           {updatingTask === task._id
                             ? "جاري التحديث..."
-                            : task.status === "Completed"
+                            : (task.completionStatus || task.studentStatus || task.status) === "Completed"
                               ? "إلغاء الإكمال"
                               : "إكمال"}
                         </button>

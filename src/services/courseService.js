@@ -1,9 +1,9 @@
 
 import api from "./api";
 
-// Get All Courses
+// Get All Courses - نفس مصدر المواد المستخدم في Dashboard
 export const getAllCourses = async () => {
-  const response = await api.get("/courses");
+  const response = await api.get("/subjects");
   return response.data;
 };
 

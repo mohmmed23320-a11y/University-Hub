@@ -45,6 +45,16 @@ const priorityColors = {
   Low: "success",
 };
 
+// Normalize values before comparing academic data.
+const normalizeValue = (value) => {
+  if (value === undefined || value === null) return "";
+
+  return String(value)
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, " ");
+};
+
 const getTodayDate = () => {
   const today = new Date();
 
@@ -91,6 +101,56 @@ const getGreeting = () => {
   return "مساء النور";
 };
 
+// Extract arrays from API responses.
+const extractArray = (payload, key) => {
+  if (Array.isArray(payload)) return payload;
+  if (Array.isArray(payload?.[key])) return payload[key];
+
+  return [];
+};
+
+// Get the department from a populated subject or schedule.
+const getLectureDepartment = (lecture) => {
+  const subject =
+    lecture?.subject && typeof lecture.subject === "object"
+      ? lecture.subject
+      : null;
+
+  return (
+    subject?.department ||
+    lecture?.department ||
+    ""
+  );
+};
+
+// Get academic year from the schedule or its subject.
+const getLectureAcademicYear = (lecture) => {
+  const subject =
+    lecture?.subject && typeof lecture.subject === "object"
+      ? lecture.subject
+      : null;
+
+  return (
+    lecture?.academicYear ||
+    subject?.academicYear ||
+    ""
+  );
+};
+
+// Get semester from the schedule or its subject.
+const getLectureSemester = (lecture) => {
+  const subject =
+    lecture?.subject && typeof lecture.subject === "object"
+      ? lecture.subject
+      : null;
+
+  return (
+    lecture?.semester ||
+    subject?.semester ||
+    ""
+  );
+};
+
 function Dashboard() {
   const { user } = useAuth();
 
@@ -126,69 +186,115 @@ function Dashboard() {
 
         if (cancelled) return;
 
-        const subjectsData = Array.isArray(
-          subjectsResponse.data.subjects
-        )
-          ? subjectsResponse.data.subjects
-          : [];
+        const subjectsData = extractArray(
+          subjectsResponse.data,
+          "subjects"
+        );
 
-        const schedulesData = Array.isArray(
-          schedulesResponse.data.schedules
-        )
-          ? schedulesResponse.data.schedules
-          : [];
+        const schedulesData = extractArray(
+          schedulesResponse.data,
+          "schedules"
+        );
 
-        const tasksData = Array.isArray(
-          tasksResponse.data.tasks
-        )
-          ? tasksResponse.data.tasks
-          : [];
+        const tasksData = extractArray(
+          tasksResponse.data,
+          "tasks"
+        );
 
+        // Subjects are already filtered by the backend
+        // according to the authenticated user's role.
         setCourses(subjectsData);
         setTasks(tasksData);
 
-        // Filter schedules according to user role.
-        const filteredSchedules = schedulesData.filter((lecture) => {
-          if (isSuperAdmin) return true;
+        // Super Admin can see all schedules.
+        if (isSuperAdmin) {
+          setLectures(schedulesData);
+          return;
+        }
 
-          const subjectDepartment =
-            typeof lecture.subject === "object" &&
-            lecture.subject !== null
-              ? lecture.subject.department
-              : null;
+        // Department Admin must have an assigned department.
+        if (isDepartmentAdmin) {
+          const adminDepartment = normalizeValue(
+            user?.managedDepartment || user?.department
+          );
 
-          if (isDepartmentAdmin) {
-            const adminDepartment =
-              user?.managedDepartment || user?.department;
-
-            return (
-              !adminDepartment ||
-              !subjectDepartment ||
-              subjectDepartment === adminDepartment
-            );
+          if (!adminDepartment) {
+            setLectures([]);
+            return;
           }
 
-          const matchesYear =
-            !user?.academicYear ||
-            lecture.academicYear === user.academicYear;
+          const filteredSchedules = schedulesData.filter(
+            (lecture) => {
+              const lectureDepartment = normalizeValue(
+                getLectureDepartment(lecture)
+              );
 
-          const matchesSemester =
-            !user?.semester ||
-            lecture.semester === user.semester;
-
-          const matchesDepartment =
-            !user?.department ||
-            !subjectDepartment ||
-            subjectDepartment === user.department;
-
-          return (
-            matchesYear &&
-            matchesSemester &&
-            matchesDepartment
+              // Do not show schedules with missing department data.
+              return (
+                lectureDepartment !== "" &&
+                lectureDepartment === adminDepartment
+              );
+            }
           );
-        });
 
-        setLectures(filteredSchedules);
+          setLectures(filteredSchedules);
+          return;
+        }
+
+        // Students must have complete academic information.
+        if (isStudent) {
+          const studentDepartment = normalizeValue(
+            user?.department
+          );
+
+          const studentYear = normalizeValue(
+            user?.academicYear
+          );
+
+          const studentSemester = normalizeValue(
+            user?.semester
+          );
+
+          if (
+            !studentDepartment ||
+            !studentYear ||
+            !studentSemester
+          ) {
+            setLectures([]);
+            return;
+          }
+
+          const filteredSchedules = schedulesData.filter(
+            (lecture) => {
+              const lectureDepartment = normalizeValue(
+                getLectureDepartment(lecture)
+              );
+
+              const lectureYear = normalizeValue(
+                getLectureAcademicYear(lecture)
+              );
+
+              const lectureSemester = normalizeValue(
+                getLectureSemester(lecture)
+              );
+
+              // Fail closed when any academic field is missing.
+              return (
+                lectureDepartment !== "" &&
+                lectureYear !== "" &&
+                lectureSemester !== "" &&
+                lectureDepartment === studentDepartment &&
+                lectureYear === studentYear &&
+                lectureSemester === studentSemester
+              );
+            }
+          );
+
+          setLectures(filteredSchedules);
+          return;
+        }
+
+        setLectures([]);
       } catch (err) {
         if (cancelled) return;
 
@@ -218,13 +324,25 @@ function Dashboard() {
     user?.role,
   ]);
 
-  // Student task statistics use individual completion status.
+  // Academic tasks use each student's own completion status.
+  const getTaskStatus = (task) => {
+    if (isStudent && task.type === "academic") {
+      return (
+        task.completionStatus ||
+        task.studentStatus ||
+        "Pending"
+      );
+    }
+
+    return task.status || "Pending";
+  };
+
   const completedTasks = tasks.filter(
-    (task) => task.status === "Completed"
+    (task) => getTaskStatus(task) === "Completed"
   ).length;
 
   const pendingTasks = tasks.filter(
-    (task) => task.status !== "Completed"
+    (task) => getTaskStatus(task) !== "Completed"
   ).length;
 
   // Upcoming lectures.
@@ -274,7 +392,7 @@ function Dashboard() {
   const todayDate = getTodayDate();
 
   const upcomingTasks = [...tasks]
-    .filter((task) => task.status !== "Completed")
+    .filter((task) => getTaskStatus(task) !== "Completed")
     .sort((a, b) => {
       const dateA = getDateValue(a.dueDate);
       const dateB = getDateValue(b.dueDate);
@@ -321,10 +439,10 @@ function Dashboard() {
 
           <div className="dashboard-meta">
 
-            {user?.department && (
+            {(user?.department || user?.managedDepartment) && (
               <span>
                 <i className="bi bi-building"></i>
-                {user.department}
+                {user?.managedDepartment || user?.department}
               </span>
             )}
 
