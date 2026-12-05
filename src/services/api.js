@@ -3,9 +3,6 @@ import axios from "axios";
 
 const api = axios.create({
   baseURL: import.meta.env.VITE_API_URL || "http://localhost:3000/api",
-  headers: {
-    "Content-Type": "application/json",
-  },
 });
 
 // إضافة JWT Token تلقائيًا لكل Request
@@ -15,6 +12,11 @@ api.interceptors.request.use(
 
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
+    }
+
+    // السماح لـ Axios بتحديد Content-Type و multipart boundary تلقائيًا
+    if (config.data instanceof FormData) {
+      delete config.headers["Content-Type"];
     }
 
     return config;
@@ -30,7 +32,6 @@ api.interceptors.response.use(
     const status = error.response?.status;
     const requestUrl = error.config?.url || "";
 
-    // لا ننفذ Logout بسبب خطأ بيانات تسجيل الدخول
     const isAuthRequest =
       requestUrl.includes("/auth/login") ||
       requestUrl.includes("/auth/register");
@@ -39,7 +40,6 @@ api.interceptors.response.use(
       localStorage.removeItem("token");
       localStorage.removeItem("user");
 
-      // منع تكرار إعادة التوجيه إذا كنا بالفعل في صفحة الدخول
       if (window.location.pathname !== "/login") {
         window.location.replace("/login");
       }
