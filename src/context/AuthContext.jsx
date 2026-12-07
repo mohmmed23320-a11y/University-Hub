@@ -4,6 +4,8 @@ import {
   useContext,
   useState,
   useEffect,
+  useCallback,
+  useMemo,
 } from "react";
 
 import {
@@ -12,30 +14,34 @@ import {
   getCurrentUser,
 } from "../services/authService";
 
-const AuthContext = createContext();
+const AuthContext = createContext(null);
+
+// ==================================
+// Normalize User
+// ==================================
 
 const normalizeUser = (userData) => {
   if (!userData) return null;
 
-  let role = userData.role;
+  const validRoles = [
+    "student",
+    "department_admin",
+    "super_admin",
+  ];
 
-  // Legacy role compatibility
-  if (role === "admin") {
-    role = "department_admin";
-  }
-
-  // Allow only the three official roles
-  if (
-    !["student", "department_admin", "super_admin"].includes(role)
-  ) {
+  // Reject unsupported roles
+  if (!validRoles.includes(userData.role)) {
     return null;
   }
 
   return {
     ...userData,
-    role,
   };
 };
+
+// ==================================
+// Auth Provider
+// ==================================
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(() => {
@@ -56,7 +62,7 @@ export function AuthProvider({ children }) {
   // Save User
   // ==================================
 
-  const saveUser = (userData) => {
+  const saveUser = useCallback((userData) => {
     const normalizedUser = normalizeUser(userData);
 
     if (!normalizedUser) {
@@ -73,13 +79,23 @@ export function AuthProvider({ children }) {
     setUser(normalizedUser);
 
     return normalizedUser;
-  };
+  }, []);
+
+  // ==================================
+  // Logout
+  // ==================================
+
+  const logout = useCallback(() => {
+    localStorage.removeItem("token");
+    localStorage.removeItem("user");
+    setUser(null);
+  }, []);
 
   // ==================================
   // Login
   // ==================================
 
-  const login = async (email, password) => {
+  const login = useCallback(async (email, password) => {
     const data = await loginUser({
       email: email.toLowerCase().trim(),
       password,
@@ -101,13 +117,13 @@ export function AuthProvider({ children }) {
     saveUser(normalizedUser);
 
     return normalizedUser;
-  };
+  }, [saveUser]);
 
   // ==================================
   // Register
   // ==================================
 
-  const register = async (userData) => {
+  const register = useCallback(async (userData) => {
     const data = await registerUser(userData);
 
     const {
@@ -129,13 +145,13 @@ export function AuthProvider({ children }) {
     saveUser(normalizedUser);
 
     return normalizedUser;
-  };
+  }, [saveUser]);
 
   // ==================================
   // Get Current User
   // ==================================
 
-  const fetchCurrentUser = async () => {
+  const fetchCurrentUser = useCallback(async () => {
     const token = localStorage.getItem("token");
 
     if (!token) {
@@ -164,18 +180,20 @@ export function AuthProvider({ children }) {
       logout();
       throw error;
     }
-  };
+  }, [saveUser, logout]);
 
   // ==================================
   // Restore Session
   // ==================================
 
   useEffect(() => {
+    let active = true;
+
     const restoreSession = async () => {
       try {
         if (localStorage.getItem("token")) {
           await fetchCurrentUser();
-        } else {
+        } else if (active) {
           setUser(null);
         }
       } catch (error) {
@@ -184,43 +202,42 @@ export function AuthProvider({ children }) {
           error
         );
       } finally {
-        setLoading(false);
+        if (active) {
+          setLoading(false);
+        }
       }
     };
 
     restoreSession();
-  }, []);
 
-  // ==================================
-  // Logout
-  // ==================================
-
-  const logout = () => {
-    localStorage.removeItem("token");
-    localStorage.removeItem("user");
-    setUser(null);
-  };
+    return () => {
+      active = false;
+    };
+  }, [fetchCurrentUser]);
 
   // ==================================
   // Update User Locally
   // ==================================
 
-  const updateUser = (updatedData) => {
-    if (!user) return null;
+  const updateUser = useCallback((updatedData) => {
+    setUser((currentUser) => {
+      if (!currentUser) return currentUser;
 
-    const newUser = normalizeUser({
-      ...user,
-      ...updatedData,
+      const newUser = normalizeUser({
+        ...currentUser,
+        ...updatedData,
+      });
+
+      if (!newUser) return currentUser;
+
+      localStorage.setItem(
+        "user",
+        JSON.stringify(newUser)
+      );
+
+      return newUser;
     });
-
-    if (!newUser) {
-      return null;
-    }
-
-    saveUser(newUser);
-
-    return newUser;
-  };
+  }, []);
 
   // ==================================
   // Authentication State
@@ -229,21 +246,34 @@ export function AuthProvider({ children }) {
   const isAuthenticated =
     !!user && !!localStorage.getItem("token");
 
+  // ==================================
+  // Memoized Context Value
+  // ==================================
+
+  const contextValue = useMemo(() => ({
+    user,
+    role: user?.role || null,
+    managedDepartment: user?.managedDepartment || "",
+    login,
+    register,
+    logout,
+    updateUser,
+    fetchCurrentUser,
+    isAuthenticated,
+    loading,
+  }), [
+    user,
+    login,
+    register,
+    logout,
+    updateUser,
+    fetchCurrentUser,
+    isAuthenticated,
+    loading,
+  ]);
+
   return (
-    <AuthContext.Provider
-      value={{
-        user,
-        role: user?.role || null,
-        managedDepartment: user?.managedDepartment || "",
-        login,
-        register,
-        logout,
-        updateUser,
-        fetchCurrentUser,
-        isAuthenticated,
-        loading,
-      }}
-    >
+    <AuthContext.Provider value={contextValue}>
       {children}
     </AuthContext.Provider>
   );

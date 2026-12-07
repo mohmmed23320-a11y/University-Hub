@@ -3,7 +3,7 @@ import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 
 import StatCard from "../components/StatCard";
-import TasksChart from "../components/TasksChart";
+import DeferredTasksChart from "../components/DeferredTasksChart";
 import api from "../services/api";
 import { useAuth } from "../context/AuthContext";
 
@@ -822,10 +822,10 @@ function Dashboard() {
 
           {isStudent && (
             <section className="dashboard-chart-section mt-4">
-              <TasksChart
-                completed={completedTasks}
-                pending={pendingTasks}
-              />
+                      <DeferredTasksChart
+                    completed={completedTasks}
+                     pending={pendingTasks}
+                         />
             </section>
           )}
 

@@ -1,6 +1,6 @@
 
 import { useNavigate } from "react-router-dom";
-import landingScene from "../assets/landing-scene.png";
+import landingScene from "../assets/landing-scene.webp";
 import "./LandingPage.css";
 
 function LandingPage() {
