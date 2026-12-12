@@ -10,9 +10,14 @@ import {
   deleteAIConversation,
 } from "../services/aiService";
 
+import "./AIAssistant.scss";
+import remarkMath from "remark-math";
+import rehypeKatex from "rehype-katex";
+import "katex/dist/katex.min.css";
+
 const WELCOME_MESSAGE = {
   role: "model",
-  text: "أهلاً بيك في المساعد الذكي لبوابتك الجامعية! 👋\n\nأنا هنا لمساعدتك في المذاكرة وفهم المواد الدراسية والإجابة عن أسئلتك.",
+  text: "أهلاً بيك في المساعد الذكي لبوابتك الجامعية! 👋\n\nأنا مساعدك الدراسي، أقدر أساعدك في فهم المحاضرات، شرح المفاهيم، حل المسائل، وتلخيص المواد الدراسية.\n\n**ابدأ بسؤالي عن أي موضوع دراسي تحب تفهمه.**",
   sources: [],
 };
 
@@ -31,10 +36,10 @@ function AIAssistant() {
   const [activeConversationId, setActiveConversationId] = useState(null);
 
   const [input, setInput] = useState("");
+  const [searchHistory, setSearchHistory] = useState("");
   const [loading, setLoading] = useState(false);
   const [loadingHistory, setLoadingHistory] = useState(true);
   const [openingConversation, setOpeningConversation] = useState(false);
-
   const [error, setError] = useState("");
   const [historyError, setHistoryError] = useState("");
   const [copiedIndex, setCopiedIndex] = useState(null);
@@ -42,6 +47,9 @@ function AIAssistant() {
 
   const messagesEndRef = useRef(null);
   const inputRef = useRef(null);
+
+  const isWelcome =
+    messages.length === 1 && messages[0] === WELCOME_MESSAGE;
 
   const loadConversations = async () => {
     try {
@@ -239,7 +247,6 @@ function AIAssistant() {
   const handleCopy = async (text, index) => {
     try {
       await navigator.clipboard.writeText(text);
-
       setCopiedIndex(index);
 
       setTimeout(() => {
@@ -252,578 +259,482 @@ function AIAssistant() {
     }
   };
 
+  const filteredConversations = conversations.filter((conversation) =>
+    (conversation.title || "محادثة جديدة")
+      .toLowerCase()
+      .includes(searchHistory.toLowerCase())
+  );
+
   return (
-    <div className="container-fluid py-4" dir="rtl">
-      {/* Page Header */}
-      <div className="d-flex align-items-center justify-content-between flex-wrap gap-3 mb-4">
-        <div className="d-flex align-items-center gap-3">
-          <div
-            className="rounded-3 d-flex align-items-center justify-content-center"
-            style={{
-              width: 55,
-              height: 55,
-              background: "rgba(8,185,245,0.12)",
-              color: "#08b9f5",
-              fontSize: 25,
-            }}
-          >
-            <i className="bi bi-robot"></i>
+    <div className="ai-page" dir="rtl">
+      <div className="ai-workspace">
+
+        {/* Conversation Sidebar */}
+        <aside className="ai-sidebar">
+          <div className="ai-sidebar-header">
+            <div className="ai-brand">
+              <div className="ai-brand-icon">
+                <i className="bi bi-mortarboard-fill" />
+              </div>
+
+              <div>
+                <h5>المحادثات</h5>
+                <span>مساحتك الدراسية</span>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              className="ai-add-chat"
+              onClick={handleNewChat}
+              disabled={loading || openingConversation}
+              title="محادثة جديدة"
+            >
+              <i className="bi bi-plus-lg" />
+            </button>
           </div>
 
-          <div>
-            <h3 className="fw-bold mb-1">المساعد الذكي</h3>
-            <p className="text-secondary mb-0">
-              مساعدك الشخصي للتعلم والدراسة
-            </p>
+          <div className="ai-search-box">
+            <i className="bi bi-search" />
+
+            <input
+              type="search"
+              value={searchHistory}
+              onChange={(e) => setSearchHistory(e.target.value)}
+              placeholder="ابحث في المحادثات..."
+              aria-label="البحث في المحادثات"
+            />
           </div>
-        </div>
 
-        <button
-          type="button"
-          className="btn btn-outline-info rounded-3"
-          onClick={handleNewChat}
-          disabled={loading || openingConversation}
-        >
-          <i className="bi bi-plus-circle me-2"></i>
-          محادثة جديدة
-        </button>
-      </div>
+          <div className="ai-history-heading">
+            <span>سجل المحادثات</span>
+            <span className="ai-history-count">
+              {conversations.length}
+            </span>
+          </div>
 
-      {/* Main Layout */}
-      <div className="row g-3">
-        {/* Conversation History */}
-        <div className="col-12 col-lg-3">
-          <div
-            className="card border-0 shadow-sm h-100"
-            style={{
-              background: "var(--bs-body-bg)",
-              borderRadius: 18,
-              minHeight: 250,
-            }}
-          >
-            <div className="p-3 border-bottom">
-              <div className="d-flex align-items-center justify-content-between">
-                <h6 className="fw-bold mb-0">
-                  <i className="bi bi-clock-history me-2 text-info"></i>
-                  سجل المحادثات
-                </h6>
+          <div className="ai-history-list">
+            {loadingHistory ? (
+              <div className="ai-history-empty">
+                <span className="spinner-border spinner-border-sm" />
+                <span>جاري تحميل المحادثات...</span>
+              </div>
+            ) : filteredConversations.length === 0 ? (
+              <div className="ai-history-empty">
+                <i className="bi bi-chat-square-text" />
 
-                <span className="badge text-bg-info">
-                  {conversations.length}
+                <span>
+                  {searchHistory
+                    ? "لا توجد نتائج مطابقة"
+                    : "لا توجد محادثات سابقة"}
+                </span>
+
+                <small>ستظهر محادثاتك هنا تلقائيًا.</small>
+              </div>
+            ) : (
+              filteredConversations.map((conversation) => (
+                <div
+                  key={conversation._id}
+                  className={`ai-history-item ${
+                    activeConversationId === conversation._id
+                      ? "active"
+                      : ""
+                  }`}
+                >
+                  <button
+                    type="button"
+                    className="ai-history-open"
+                    onClick={() =>
+                      handleOpenConversation(conversation._id)
+                    }
+                    disabled={loading || openingConversation}
+                  >
+                    <i className="bi bi-chat-dots" />
+
+                    <span className="ai-history-title">
+                      {conversation.title || "محادثة جديدة"}
+                    </span>
+
+                    <small>
+                      {formatDate(conversation.updatedAt)}
+                    </small>
+                  </button>
+
+                  <button
+                    type="button"
+                    className="ai-history-delete"
+                    title="حذف المحادثة"
+                    onClick={(e) =>
+                      handleDeleteConversation(e, conversation._id)
+                    }
+                    disabled={loading || openingConversation}
+                  >
+                    <i className="bi bi-trash3" />
+                  </button>
+                </div>
+              ))
+            )}
+
+            {historyError && (
+              <div className="ai-history-error">
+                <p>{historyError}</p>
+
+                <button type="button" onClick={loadConversations}>
+                  إعادة المحاولة
+                </button>
+              </div>
+            )}
+          </div>
+
+          <div className="ai-sidebar-footer">
+            <div className="ai-secure-icon">
+              <i className="bi bi-shield-check" />
+            </div>
+
+            <div>
+              <strong>محادثاتك بأمان</strong>
+              <span>محفوظة داخل حسابك الجامعي</span>
+            </div>
+          </div>
+        </aside>
+
+        {/* Main Chat */}
+        <main className="ai-main">
+          <header className="ai-topbar">
+            <div className="ai-topbar-info">
+              <div className="ai-bot-avatar">
+                <i className="bi bi-stars" />
+              </div>
+
+              <div>
+                <h5>المساعد الذكي</h5>
+                <span>
+                  <span className="ai-online-dot" />
+                  مساعدك الشخصي للتعلم والدراسة
                 </span>
               </div>
             </div>
 
-            <div
-              className="p-2"
-              style={{
-                maxHeight: 550,
-                overflowY: "auto",
-              }}
-            >
-              {loadingHistory ? (
-                <div className="text-center py-4">
-                  <div className="spinner-border spinner-border-sm text-info" />
-                  <p className="text-secondary small mt-2 mb-0">
-                    جاري تحميل المحادثات...
-                  </p>
-                </div>
-              ) : conversations.length === 0 ? (
-                <div className="text-center py-4">
-                  <i
-                    className="bi bi-chat-square-text"
-                    style={{
-                      fontSize: 32,
-                      color: "var(--bs-secondary-color)",
-                    }}
-                  ></i>
+            <div className="ai-topbar-badge">
+              <i className="bi bi-stars" />
+              <span>Gemini AI</span>
+            </div>
+          </header>
 
-                  <p className="text-secondary small mt-2 mb-0">
-                    لا توجد محادثات سابقة
-                  </p>
+          <section className="ai-messages">
+            {openingConversation && (
+              <div className="ai-opening">
+                <span className="spinner-border spinner-border-sm" />
+                جاري فتح المحادثة...
+              </div>
+            )}
+
+            {isWelcome && (
+              <div className="ai-welcome">
+                <div className="ai-welcome-glow" />
+
+                <div className="ai-welcome-icon">
+                  <i className="bi bi-stars" />
                 </div>
-              ) : (
-                conversations.map((conversation) => (
-                  <div
-                    key={conversation._id}
-                    className="d-flex align-items-center gap-2 mb-2 p-2 rounded-3"
-                    style={{
-                      background:
-                        activeConversationId === conversation._id
-                          ? "rgba(8,185,245,0.12)"
-                          : "var(--bs-tertiary-bg)",
-                      border:
-                        activeConversationId === conversation._id
-                          ? "1px solid rgba(8,185,245,0.4)"
-                          : "1px solid transparent",
-                    }}
+
+                <span className="ai-welcome-eyebrow">
+                  UNIVERSITY HUB AI
+                </span>
+
+                <h2>
+                  أهلاً بيك في
+                  <span> مساعدك الذكي</span>
+                </h2>
+
+                <p>
+                  اسأل، افهم، وتعلم. أنا هنا لمساعدتك في رحلتك الجامعية.
+                </p>
+
+                <div className="ai-suggestions">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      handleSend(
+                        null,
+                        "اشرح لي قانون نيوتن الثاني مع أمثلة."
+                      )
+                    }
+                    disabled={loading || openingConversation}
                   >
-                    <button
-                      type="button"
-                      className="btn p-0 border-0 text-start flex-grow-1"
-                      style={{
-                        minWidth: 0,
-                        color: "var(--bs-body-color)",
-                      }}
-                      onClick={() =>
-                        handleOpenConversation(conversation._id)
-                      }
-                      disabled={loading || openingConversation}
-                    >
-                      <div className="d-flex align-items-center gap-2">
-                        <i className="bi bi-chat-dots text-info"></i>
-
-                        <span
-                          className="fw-semibold small text-truncate"
-                          title={conversation.title}
-                        >
-                          {conversation.title || "محادثة جديدة"}
-                        </span>
-                      </div>
-
-                      <div className="text-secondary mt-1 small">
-                        {formatDate(conversation.updatedAt)}
-                      </div>
-                    </button>
-
-                    <button
-                      type="button"
-                      className="btn btn-sm border-0 text-danger"
-                      title="حذف المحادثة"
-                      onClick={(e) =>
-                        handleDeleteConversation(e, conversation._id)
-                      }
-                      disabled={loading || openingConversation}
-                    >
-                      <i className="bi bi-trash"></i>
-                    </button>
-                  </div>
-                ))
-              )}
-
-              {historyError && (
-                <div className="alert alert-danger small mt-2 mb-0">
-                  {historyError}
+                    <i className="bi bi-lightbulb" />
+                    <span>اشرح لي مفهومًا علميًا</span>
+                  </button>
 
                   <button
                     type="button"
-                    className="btn btn-sm btn-link p-0 d-block mt-1"
-                    onClick={loadConversations}
-                  >
-                    إعادة المحاولة
-                  </button>
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
-
-        {/* Chat Area */}
-        <div className="col-12 col-lg-9">
-          <div
-            className="card border-0 shadow-sm overflow-hidden"
-            style={{
-              background: "var(--bs-body-bg)",
-              minHeight: "70vh",
-              borderRadius: 18,
-            }}
-          >
-            {/* Chat Header */}
-            <div className="d-flex align-items-center justify-content-between p-3 border-bottom">
-              <div className="d-flex align-items-center gap-2">
-                <span
-                  className="rounded-circle"
-                  style={{
-                    width: 10,
-                    height: 10,
-                    background: "#20c997",
-                    boxShadow: "0 0 10px rgba(32,201,151,0.5)",
-                  }}
-                />
-
-                <div>
-                  <div className="fw-semibold">Gemini AI</div>
-                  <div className="text-secondary small">
-                    مساعدك الذكي متاح الآن
-                  </div>
-                </div>
-              </div>
-
-              <span className="badge text-bg-info">
-                <i className="bi bi-stars me-1"></i>
-                AI Assistant
-              </span>
-            </div>
-
-            {/* Messages */}
-            <div
-              className="flex-grow-1 p-3 p-md-4"
-              style={{
-                minHeight: 420,
-                maxHeight: "60vh",
-                overflowY: "auto",
-              }}
-            >
-              {openingConversation && (
-                <div className="text-center text-secondary small mb-3">
-                  <span className="spinner-border spinner-border-sm text-info me-2" />
-                  جاري فتح المحادثة...
-                </div>
-              )}
-
-              {messages.map((message, index) => {
-                const isUser = message.role === "user";
-                const sources = Array.isArray(message.sources)
-                  ? message.sources
-                  : [];
-
-                return (
-                  <div
-                    key={`${index}-${message.role}`}
-                    className={`d-flex mb-4 ${
-                      isUser
-                        ? "justify-content-start"
-                        : "justify-content-end"
-                    }`}
-                  >
-                    <div
-                      className="p-3"
-                      style={{
-                        width: "fit-content",
-                        maxWidth: "min(90%, 750px)",
-                        minWidth: "min(120px, 90%)",
-                        overflowWrap: "anywhere",
-                        lineHeight: 1.8,
-                        borderRadius: 16,
-                        background: isUser
-                          ? "#087fa8"
-                          : "var(--bs-tertiary-bg)",
-                        color: isUser
-                          ? "#fff"
-                          : "var(--bs-body-color)",
-                      }}
-                    >
-                      <div className="d-flex align-items-center justify-content-between gap-3 small fw-bold mb-2">
-                        <span>
-                          {isUser ? (
-                            <>
-                              <i className="bi bi-person-circle me-1"></i>
-                              أنت
-                            </>
-                          ) : (
-                            <>
-                              <i className="bi bi-robot me-1"></i>
-                              المساعد الذكي
-                            </>
-                          )}
-                        </span>
-
-                        {!isUser && (
-                          <button
-                            type="button"
-                            className="btn btn-sm p-0 border-0"
-                            title="نسخ الإجابة"
-                            onClick={() =>
-                              handleCopy(message.text, index)
-                            }
-                            style={{
-                              color: "var(--bs-secondary-color)",
-                            }}
-                          >
-                            <i
-                              className={`bi ${
-                                copiedIndex === index
-                                  ? "bi-check2"
-                                  : "bi-clipboard"
-                              }`}
-                            ></i>
-                          </button>
-                        )}
-                      </div>
-
-                      {isUser ? (
-                        <div style={{ whiteSpace: "pre-wrap" }}>
-                          {message.text}
-                        </div>
-                      ) : (
-                        <>
-                          <div className="ai-markdown">
-                            <ReactMarkdown
-                              remarkPlugins={[remarkGfm]}
-                              components={{
-                                a: ({ children, href }) => (
-                                  <a
-                                    href={href}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                  >
-                                    {children}
-                                  </a>
-                                ),
-                                pre: ({ children }) => (
-                                  <pre
-                                    dir="ltr"
-                                    style={{
-                                      textAlign: "left",
-                                      padding: 12,
-                                      borderRadius: 10,
-                                      overflowX: "auto",
-                                      background: "var(--bs-body-bg)",
-                                      border: "1px solid var(--bs-border-color)",
-                                    }}
-                                  >
-                                    {children}
-                                  </pre>
-                                ),
-                                code: ({ children, className }) => (
-                                  <code
-                                    className={className}
-                                    dir="ltr"
-                                    style={{
-                                      overflowWrap: "anywhere",
-                                    }}
-                                  >
-                                    {children}
-                                  </code>
-                                ),
-                              }}
-                            >
-                              {message.text}
-                            </ReactMarkdown>
-                          </div>
-
-                          {/* Lecture Sources */}
-                          {sources.length > 0 && (
-                            <div className="ai-sources mt-3 pt-3 border-top">
-                              <div className="d-flex align-items-center gap-2 mb-2">
-                                <i className="bi bi-journal-bookmark-fill text-info"></i>
-                                <span className="fw-bold small">
-                                  مصادر الإجابة
-                                </span>
-                                <span className="badge text-bg-info">
-                                  {sources.length}
-                                </span>
-                              </div>
-
-                              <div className="d-flex flex-column gap-2">
-                                {sources.map((source, sourceIndex) => (
-                                  <div
-                                    key={`${source.resourceId || sourceIndex}-${source.pageNumber}`}
-                                    className="d-flex align-items-center gap-2 p-2 rounded-3"
-                                    style={{
-                                      background: "var(--bs-body-bg)",
-                                      border: "1px solid var(--bs-border-color)",
-                                    }}
-                                  >
-                                    <div
-                                      className="d-flex align-items-center justify-content-center rounded-2"
-                                      style={{
-                                        width: 36,
-                                        height: 36,
-                                        flexShrink: 0,
-                                        background: "rgba(8,185,245,0.12)",
-                                        color: "#08b9f5",
-                                      }}
-                                    >
-                                      <i className="bi bi-file-earmark-pdf"></i>
-                                    </div>
-
-                                    <div className="flex-grow-1 min-width-0">
-                                      <div className="small fw-semibold">
-                                        {source.title || "محاضرة بدون عنوان"}
-                                      </div>
-
-                                      <div className="text-secondary" style={{ fontSize: 12 }}>
-                                        {source.subject || "مادة غير محددة"}
-                                      </div>
-                                    </div>
-
-                                    <span
-                                      className="badge rounded-pill text-bg-secondary"
-                                      style={{ flexShrink: 0 }}
-                                    >
-                                      صفحة {source.pageNumber}
-                                    </span>
-                                  </div>
-                                ))}
-                              </div>
-                            </div>
-                          )}
-                        </>
-                      )}
-                    </div>
-                  </div>
-                );
-              })}
-
-              {/* Loading Indicator */}
-              {loading && (
-                <div className="d-flex justify-content-end mb-4">
-                  <div
-                    className="p-3 rounded-4"
-                    style={{
-                      background: "var(--bs-tertiary-bg)",
-                      color: "var(--bs-secondary-color)",
-                    }}
-                  >
-                    <div className="d-flex align-items-center gap-2">
-                      <span
-                        className="spinner-border spinner-border-sm text-info"
-                        role="status"
-                      />
-
-                      <span className="small">
-                        المساعد الذكي بيجهز الرد...
-                      </span>
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {/* Error */}
-              {error && (
-                <div className="alert alert-danger d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-2 py-3">
-                  <span>{error}</span>
-
-                  {retryMessage && (
-                    <button
-                      type="button"
-                      className="btn btn-sm btn-outline-danger"
-                      onClick={() =>
-                        handleSend(null, retryMessage, true)
-                      }
-                      disabled={loading}
-                    >
-                      <i className="bi bi-arrow-clockwise me-1"></i>
-                      إعادة المحاولة
-                    </button>
-                  )}
-                </div>
-              )}
-
-              <div ref={messagesEndRef} />
-            </div>
-
-            {/* Input */}
-            <div className="border-top p-3">
-              <form onSubmit={handleSend}>
-                <div className="d-flex gap-2 align-items-end">
-                  <textarea
-                    ref={inputRef}
-                    className="form-control"
-                    rows="2"
-                    placeholder="اكتب سؤالك هنا..."
-                    value={input}
-                    onChange={(e) => setInput(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (
-                        e.key === "Enter" &&
-                        !e.shiftKey &&
-                        !e.nativeEvent.isComposing
-                      ) {
-                        e.preventDefault();
-                        e.currentTarget.form?.requestSubmit();
-                      }
-                    }}
+                    onClick={() =>
+                      handleSend(
+                        null,
+                        "ساعدني في تلخيص محاضرة دراسية."
+                      )
+                    }
                     disabled={loading || openingConversation}
-                    maxLength={4000}
-                    style={{
-                      resize: "none",
-                      borderRadius: 12,
-                    }}
-                  />
+                  >
+                    <i className="bi bi-journal-text" />
+                    <span>لخص لي محاضرة</span>
+                  </button>
 
                   <button
-                    type="submit"
-                    className="btn btn-info text-white"
-                    disabled={
-                      !input.trim() || loading || openingConversation
+                    type="button"
+                    onClick={() =>
+                      handleSend(
+                        null,
+                        "أنشئ لي أسئلة للمراجعة والاختبار."
+                      )
                     }
-                    style={{
-                      height: 48,
-                      minWidth: 52,
-                      borderRadius: 12,
-                    }}
-                    title="إرسال الرسالة"
+                    disabled={loading || openingConversation}
                   >
-                    <i className="bi bi-send-fill"></i>
+                    <i className="bi bi-patch-question" />
+                    <span>أنشئ أسئلة للمذاكرة</span>
                   </button>
                 </div>
+              </div>
+            )}
 
-                <div className="d-flex justify-content-between flex-wrap gap-2 text-secondary small mt-2">
-                  <span>
-                    Enter للإرسال · Shift + Enter لسطر جديد
+            {messages.map((message, index) => {
+              // لا نعرض رسالة الترحيب كفقاعة ثانية.
+              if (message === WELCOME_MESSAGE) return null;
+
+              const isUser = message.role === "user";
+              const sources = Array.isArray(message.sources)
+                ? message.sources
+                : [];
+
+              return (
+                <div
+                  key={`${index}-${message.role}`}
+                  className={`ai-message-row ${
+                    isUser ? "user-message-row" : "bot-message-row"
+                  }`}
+                >
+                  {!isUser && (
+                    <div className="ai-message-avatar">
+                      <i className="bi bi-robot" />
+                    </div>
+                  )}
+
+                  <div
+                    className={`ai-message-bubble ${
+                      isUser ? "user-bubble" : "bot-bubble"
+                    }`}
+                  >
+                    <div className="ai-message-meta">
+                      <span>{isUser ? "أنت" : "المساعد الذكي"}</span>
+
+                      {!isUser && (
+                        <button
+                          type="button"
+                          className="ai-copy-btn"
+                          title="نسخ الإجابة"
+                          onClick={() => handleCopy(message.text, index)}
+                        >
+                          <i
+                            className={`bi ${
+                              copiedIndex === index
+                                ? "bi-check2"
+                                : "bi-clipboard"
+                            }`}
+                          />
+
+                          <span>
+                            {copiedIndex === index ? "تم النسخ" : "نسخ"}
+                          </span>
+                        </button>
+                      )}
+                    </div>
+
+                    {isUser ? (
+                      <div className="ai-user-text">{message.text}</div>
+                    ) : (
+                      <>
+                        <div className="ai-markdown">
+                        <ReactMarkdown
+  remarkPlugins={[remarkGfm, remarkMath]}
+  rehypePlugins={[rehypeKatex]}
+  components={{
+    a: ({ children, href }) => (
+      <a
+        href={href}
+        target="_blank"
+        rel="noopener noreferrer"
+      >
+        {children}
+      </a>
+    ),
+    pre: ({ children }) => (
+      <pre dir="ltr">{children}</pre>
+    ),
+    code: ({ children, className }) => (
+      <code className={className} dir="ltr">
+        {children}
+      </code>
+    ),
+  }}
+>
+  {message.text}
+</ReactMarkdown>
+                        </div>
+
+                        {sources.length > 0 && (
+                          <div className="ai-sources">
+                            <div className="ai-sources-heading">
+                              <div className="ai-sources-heading-icon">
+                                <i className="bi bi-journal-bookmark" />
+                              </div>
+
+                              <span>مصادر الإجابة</span>
+
+                              <span className="ai-source-count">
+                                {sources.length}
+                              </span>
+                            </div>
+
+                            <div className="ai-source-grid">
+                              {sources.map((source, sourceIndex) => (
+                                <div
+                                  key={`${source.resourceId || sourceIndex}-${source.pageNumber}`}
+                                  className="ai-source-item"
+                                >
+                                  <div className="ai-source-icon">
+                                    <i className="bi bi-file-earmark-pdf" />
+                                  </div>
+
+                                  <div className="ai-source-info">
+                                    <strong>
+                                      {source.title || "محاضرة بدون عنوان"}
+                                    </strong>
+
+                                    <span>
+                                      {source.subject || "مادة غير محددة"}
+                                    </span>
+
+                                    <small>
+                                      صفحة {source.pageNumber}
+                                    </small>
+                                  </div>
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+                      </>
+                    )}
+                  </div>
+
+                  {isUser && (
+                    <div className="ai-user-avatar">
+                      <i className="bi bi-person-fill" />
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+
+            {loading && (
+              <div className="ai-message-row bot-message-row">
+                <div className="ai-message-avatar">
+                  <i className="bi bi-robot" />
+                </div>
+
+                <div className="ai-typing-bubble">
+                  <div className="ai-typing-dots">
+                    <span />
+                    <span />
+                    <span />
+                  </div>
+
+                  <span>جاري تجهيز الرد...</span>
+                </div>
+              </div>
+            )}
+
+            {error && (
+              <div className="ai-error">
+                <div>
+                  <i className="bi bi-exclamation-circle" />
+                  <span>{error}</span>
+                </div>
+
+                {retryMessage && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      handleSend(null, retryMessage, true)
+                    }
+                    disabled={loading}
+                  >
+                    <i className="bi bi-arrow-clockwise" />
+                    إعادة المحاولة
+                  </button>
+                )}
+              </div>
+            )}
+
+            <div ref={messagesEndRef} />
+          </section>
+
+          <footer className="ai-composer">
+            <form onSubmit={handleSend}>
+              <div className="ai-composer-box">
+                <div className="ai-composer-tools">
+                  <span title="اسأل عن محاضراتك">
+                    <i className="bi bi-book" />
                   </span>
 
-                  <span>{input.length}/4000</span>
+                  <span title="المساعد الذكي">
+                    <i className="bi bi-stars" />
+                  </span>
                 </div>
-              </form>
-            </div>
-          </div>
-        </div>
+
+                <textarea
+                  ref={inputRef}
+                  rows="1"
+                  placeholder="اكتب سؤالك هنا..."
+                  value={input}
+                  onChange={(e) => setInput(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (
+                      e.key === "Enter" &&
+                      !e.shiftKey &&
+                      !e.nativeEvent.isComposing
+                    ) {
+                      e.preventDefault();
+                      e.currentTarget.form?.requestSubmit();
+                    }
+                  }}
+                  disabled={loading || openingConversation}
+                  maxLength={4000}
+                />
+
+                <button
+                  type="submit"
+                  className="ai-send-btn"
+                  disabled={
+                    !input.trim() || loading || openingConversation
+                  }
+                  title="إرسال الرسالة"
+                >
+                  <i className="bi bi-send-fill" />
+                </button>
+              </div>
+
+              <div className="ai-composer-footer">
+                <span>
+                  <i className="bi bi-keyboard" />
+                  Enter للإرسال · Shift + Enter لسطر جديد
+                </span>
+
+                <span>{input.length}/4000</span>
+              </div>
+            </form>
+          </footer>
+        </main>
       </div>
-
-      {/* Markdown Styling */}
-      <style>{`
-        .ai-markdown {
-          overflow-wrap: anywhere;
-          line-height: 1.9;
-        }
-
-        .ai-markdown p:last-child {
-          margin-bottom: 0;
-        }
-
-        .ai-markdown pre {
-          max-width: 100%;
-          margin: 12px 0;
-        }
-
-        .ai-markdown pre code {
-          background: transparent;
-          padding: 0;
-          color: inherit;
-        }
-
-        .ai-markdown :not(pre) > code {
-          background: rgba(8, 185, 245, 0.12);
-          color: #08b9f5;
-          padding: 2px 6px;
-          border-radius: 5px;
-        }
-
-        .ai-markdown table {
-          width: 100%;
-          border-collapse: collapse;
-          margin: 12px 0;
-        }
-
-        .ai-markdown th,
-        .ai-markdown td {
-          border: 1px solid var(--bs-border-color);
-          padding: 8px;
-          text-align: right;
-        }
-
-        .ai-markdown a {
-          color: #08b9f5;
-        }
-
-        .ai-markdown blockquote {
-          border-right: 3px solid #08b9f5;
-          padding-right: 12px;
-          color: var(--bs-secondary-color);
-        }
-
-        .ai-markdown img {
-          max-width: 100%;
-          height: auto;
-        }
-
-        .ai-sources {
-          border-color: var(--bs-border-color) !important;
-        }
-      `}</style>
     </div>
   );
 }
