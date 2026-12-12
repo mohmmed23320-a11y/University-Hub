@@ -1613,3 +1613,229 @@
   border-radius: 9px;
   background: rgba(8, 185, 245, 0.06);
 }
+
+/* =====================================
+   UNIVERSITY HUB - APP INSTALL BANNER
+===================================== */
+
+.app-install-section {
+  position: relative;
+  padding: 35px 20px;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse at 50% 50%, rgba(8, 185, 245, 0.09), transparent 65%),
+    #030609;
+}
+
+.app-install-card {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 25px;
+  width: min(950px, 100%);
+  min-height: 180px;
+  margin: auto;
+  padding: 20px 25px;
+  border: 1px solid rgba(8, 185, 245, 0.65);
+  border-radius: 20px;
+  background: linear-gradient(110deg, #06101b, #081522 55%, #030a12);
+  box-shadow:
+    0 0 12px rgba(8, 185, 245, 0.13),
+    inset 0 0 25px rgba(8, 185, 245, 0.035);
+}
+
+.app-install-logo {
+  display: grid;
+  width: 125px;
+  height: 125px;
+  flex-shrink: 0;
+  place-items: center;
+  overflow: hidden;
+  border: 1px solid var(--blue);
+  border-radius: 22px;
+  background: #06101b;
+  box-shadow:
+    0 0 12px rgba(8, 185, 245, 0.3),
+    inset 0 0 15px rgba(8, 185, 245, 0.08);
+}
+
+.app-install-logo img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  padding: 7px;
+}
+
+.app-install-content {
+  flex: 1;
+  min-width: 0;
+  text-align: right;
+}
+
+.app-install-content h2 {
+  margin: 0 0 9px;
+  color: #f5f9fc;
+  font-size: clamp(19px, 2.3vw, 26px);
+  font-weight: 900;
+}
+
+.app-install-content h2 span {
+  color: var(--blue);
+}
+
+.app-install-content > p {
+  margin: 0;
+  color: #aebbc7;
+  font-size: 12px;
+  line-height: 1.9;
+}
+
+.app-install-bottom {
+  display: flex;
+  align-items: center;
+  gap: 25px;
+  margin-top: 14px;
+}
+
+.app-install-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  min-width: 155px;
+  min-height: 42px;
+  padding: 0 18px;
+  border: 1px solid var(--blue);
+  border-radius: 8px;
+  color: #00131e;
+  background: var(--blue);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: 0.25s ease;
+}
+
+.app-install-btn:hover {
+  background: var(--blue-light);
+  box-shadow: 0 0 20px rgba(8, 185, 245, 0.35);
+  transform: translateY(-2px);
+}
+
+.app-install-platforms {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  color: #aab7c2;
+  font-size: 10px;
+}
+
+.app-install-platforms i {
+  color: var(--blue);
+  font-size: 19px;
+}
+
+.app-install-platforms .bi-apple {
+  color: #e2eaf0;
+}
+
+.app-install-arrow {
+  display: grid;
+  width: 60px;
+  flex-shrink: 0;
+  place-items: center;
+  color: var(--blue);
+  font-size: 45px;
+  filter: drop-shadow(0 0 9px rgba(8, 185, 245, 0.8));
+  animation: installArrowMove 1.8s ease-in-out infinite;
+}
+
+@keyframes installArrowMove {
+  0%, 100% {
+    transform: translateX(0);
+  }
+
+  50% {
+    transform: translateX(-9px);
+  }
+}
+
+/* TABLET */
+
+@media (max-width: 850px) {
+  .app-install-card {
+    gap: 18px;
+    padding: 20px;
+  }
+
+  .app-install-logo {
+    width: 100px;
+    height: 100px;
+  }
+
+  .app-install-arrow {
+    width: 35px;
+    font-size: 32px;
+  }
+}
+
+/* MOBILE */
+
+@media (max-width: 600px) {
+  .app-install-section {
+    padding: 25px 14px;
+  }
+
+  .app-install-card {
+    flex-direction: column;
+    gap: 16px;
+    padding: 22px 17px;
+    border-radius: 16px;
+    text-align: center;
+  }
+
+  .app-install-logo {
+    width: 90px;
+    height: 90px;
+    border-radius: 17px;
+  }
+
+  .app-install-content {
+    width: 100%;
+    text-align: center;
+  }
+
+  .app-install-content h2 {
+    font-size: 20px;
+    line-height: 1.6;
+  }
+
+  .app-install-content > p {
+    font-size: 11px;
+  }
+
+  .app-install-bottom {
+    flex-direction: column;
+    gap: 13px;
+    margin-top: 17px;
+  }
+
+  .app-install-btn {
+    width: 100%;
+    min-height: 45px;
+  }
+
+  .app-install-platforms {
+    justify-content: center;
+  }
+
+  .app-install-arrow {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-install-arrow {
+    animation: none;
+  }
+}
