@@ -99,38 +99,22 @@ function Sidebar({ isOpen, onClose }) {
           <nav className="uh-sidebar-nav">
             {isStudent && (
               <>
-                <NavLink
-                  to="/dashboard"
-                  className={linkClass}
-                  onClick={handleNavigation}
-                >
+                <NavLink to="/dashboard" className={linkClass} onClick={handleNavigation}>
                   <i className="bi bi-grid-1x2"></i>
                   <span>لوحة الطالب</span>
                 </NavLink>
 
-                <NavLink
-                  to="/courses"
-                  className={linkClass}
-                  onClick={handleNavigation}
-                >
+                <NavLink to="/courses" className={linkClass} onClick={handleNavigation}>
                   <i className="bi bi-book"></i>
                   <span>المواد الدراسية</span>
                 </NavLink>
 
-                <NavLink
-                  to="/schedule"
-                  className={linkClass}
-                  onClick={handleNavigation}
-                >
+                <NavLink to="/schedule" className={linkClass} onClick={handleNavigation}>
                   <i className="bi bi-calendar3"></i>
                   <span>الجدول الدراسي</span>
                 </NavLink>
 
-                <NavLink
-                  to="/tasks"
-                  className={linkClass}
-                  onClick={handleNavigation}
-                >
+                <NavLink to="/tasks" className={linkClass} onClick={handleNavigation}>
                   <i className="bi bi-list-check"></i>
                   <span>المهام الدراسية</span>
                 </NavLink>
@@ -139,29 +123,17 @@ function Sidebar({ isOpen, onClose }) {
 
             {isDepartmentAdmin && (
               <>
-                <NavLink
-                  to="/admin/subjects"
-                  className={linkClass}
-                  onClick={handleNavigation}
-                >
+                <NavLink to="/admin/subjects" className={linkClass} onClick={handleNavigation}>
                   <i className="bi bi-journal-bookmark"></i>
                   <span>إدارة مواد القسم</span>
                 </NavLink>
 
-                <NavLink
-                  to="/schedule"
-                  className={linkClass}
-                  onClick={handleNavigation}
-                >
+                <NavLink to="/schedule" className={linkClass} onClick={handleNavigation}>
                   <i className="bi bi-calendar-plus"></i>
                   <span>إضافة جدول</span>
                 </NavLink>
 
-                <NavLink
-                  to="/tasks"
-                  className={linkClass}
-                  onClick={handleNavigation}
-                >
+                <NavLink to="/tasks" className={linkClass} onClick={handleNavigation}>
                   <i className="bi bi-list-check"></i>
                   <span>إدارة المهام</span>
                 </NavLink>
@@ -170,58 +142,47 @@ function Sidebar({ isOpen, onClose }) {
 
             {isSuperAdmin && (
               <>
-                <NavLink
-                  to="/admin"
-                  className={linkClass}
-                  onClick={handleNavigation}
-                >
+                <NavLink to="/admin" className={linkClass} onClick={handleNavigation}>
                   <i className="bi bi-speedometer2"></i>
                   <span>لوحة الإدارة</span>
                 </NavLink>
 
-                <NavLink
-                  to="/admin/students"
-                  className={linkClass}
-                  onClick={handleNavigation}
-                >
+                <NavLink to="/admin/students" className={linkClass} onClick={handleNavigation}>
                   <i className="bi bi-people"></i>
                   <span>إدارة الطلاب</span>
                 </NavLink>
 
-                <NavLink
-                  to="/admin/department-admins"
-                  className={linkClass}
-                  onClick={handleNavigation}
-                >
+                <NavLink to="/admin/department-admins" className={linkClass} onClick={handleNavigation}>
                   <i className="bi bi-shield-lock"></i>
                   <span>إدارة مسؤولي الأقسام</span>
                 </NavLink>
 
-                <NavLink
-                  to="/admin/subjects"
-                  className={linkClass}
-                  onClick={handleNavigation}
-                >
+                <NavLink to="/admin/subjects" className={linkClass} onClick={handleNavigation}>
                   <i className="bi bi-journal-bookmark"></i>
                   <span>إدارة المواد</span>
                 </NavLink>
 
-                <NavLink
-                  to="/schedule"
-                  className={linkClass}
-                  onClick={handleNavigation}
-                >
+                <NavLink to="/schedule" className={linkClass} onClick={handleNavigation}>
                   <i className="bi bi-calendar-plus"></i>
                   <span>إضافة جدول</span>
                 </NavLink>
               </>
             )}
 
+            {/* AI Assistant - Available for all roles */}
             <NavLink
-              to="/resources"
+              to="/ai-assistant"
               className={linkClass}
               onClick={handleNavigation}
             >
+              <i className="bi bi-robot"></i>
+              <span>المساعد الذكي</span>
+              <span className="badge bg-info text-dark me-auto">
+                AI
+              </span>
+            </NavLink>
+
+            <NavLink to="/resources" className={linkClass} onClick={handleNavigation}>
               <i className="bi bi-folder2-open"></i>
               <span>الموارد الدراسية</span>
             </NavLink>
@@ -234,29 +195,17 @@ function Sidebar({ isOpen, onClose }) {
           </div>
 
           <nav className="uh-sidebar-nav">
-            <NavLink
-              to="/profile"
-              className={linkClass}
-              onClick={handleNavigation}
-            >
+            <NavLink to="/profile" className={linkClass} onClick={handleNavigation}>
               <i className="bi bi-person-circle"></i>
               <span>الملف الشخصي</span>
             </NavLink>
 
-            <NavLink
-              to="/notifications"
-              className={linkClass}
-              onClick={handleNavigation}
-            >
+            <NavLink to="/notifications" className={linkClass} onClick={handleNavigation}>
               <i className="bi bi-bell"></i>
               <span>الإشعارات</span>
             </NavLink>
 
-            <NavLink
-              to="/settings"
-              className={linkClass}
-              onClick={handleNavigation}
-            >
+            <NavLink to="/settings" className={linkClass} onClick={handleNavigation}>
               <i className="bi bi-gear"></i>
               <span>الإعدادات</span>
             </NavLink>

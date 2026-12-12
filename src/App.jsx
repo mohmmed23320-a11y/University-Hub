@@ -22,6 +22,7 @@ const Profile = lazy(() => import("./Pages/Profile"));
 const Settings = lazy(() => import("./Pages/Settings"));
 const Notifications = lazy(() => import("./Pages/Notifications"));
 const Resources = lazy(() => import("./Pages/Resources"));
+const AIAssistant = lazy(() => import("./Pages/AIAssistant"));
 
 // Admin Pages
 const AdminSubjects = lazy(() => import("./Pages/AdminSubjects"));
@@ -96,6 +97,15 @@ function App() {
             element={
               <DashboardLayout>
                 <Tasks />
+              </DashboardLayout>
+            }
+          />
+
+          <Route
+            path="/ai-assistant"
+            element={
+              <DashboardLayout>
+                <AIAssistant />
               </DashboardLayout>
             }
           />
