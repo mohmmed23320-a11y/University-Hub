@@ -15,8 +15,18 @@ export const getAllResources = async () => {
   };
 };
 
-export const createResource = async (resourceData) => {
-  const response = await api.post("/resources", resourceData);
+export const createResource = async (resourceData, onProgress) => {
+  const response = await api.post("/resources", resourceData, {
+    timeout: 120000,
+    onUploadProgress: ({ loaded, total }) => {
+      if (!Number.isFinite(total) || total <= 0 || !Number.isFinite(loaded) || loaded < 0) return;
+
+      const percentage = loaded >= total
+        ? 100
+        : Math.floor((loaded * 100) / total);
+      onProgress?.(percentage);
+    },
+  });
   return response.data;
 };
 

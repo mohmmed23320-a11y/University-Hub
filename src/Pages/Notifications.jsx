@@ -1,13 +1,14 @@
 
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { useNotifications } from "../context/NotificationsContext";
+import NoticePreferences from "../components/dashboard/NoticePreferences";
+import { useNotifications } from "../context/useNotifications";
 
 function Notifications() {
   const navigate = useNavigate();
 
   const {
-    notifications,
+    notifications, openNotice, total, unreadCount, loadMore, notificationsEnabled,
     markAsRead,
     markAllAsRead,
     deleteNotification,
@@ -21,11 +22,7 @@ function Notifications() {
   const [typeFilter, setTypeFilter] = useState("all");
   const [search, setSearch] = useState("");
 
-  const unreadCount = notifications.filter(
-    (notification) => !notification.read
-  ).length;
-
-  const readCount = notifications.length - unreadCount;
+  const readCount = total - unreadCount;
 
   // تحديد أيقونة الإشعار
   const getIcon = (type, title) => {
@@ -111,6 +108,7 @@ function Notifications() {
     }
 
     return parsedDate.toLocaleString("ar-EG", {
+      timeZone: "Africa/Cairo",
       year: "numeric",
       month: "long",
       day: "numeric",
@@ -121,6 +119,7 @@ function Notifications() {
 
   // تحديد مسار الإشعار
   const getNotificationPath = (notification) => {
+    if (notification.category || notification.type === "assignment") return true;
     if (notification.link) {
       return notification.link;
     }
@@ -174,15 +173,8 @@ function Notifications() {
 
   // فتح الإشعار
   const handleNotificationClick = async (notification) => {
-    const path = getNotificationPath(notification);
-
-    if (!path) return;
-
-    if (!notification.read) {
-      await markAsRead(notification.id);
-    }
-
-    navigate(path);
+    const path = await openNotice(notification);
+    if (path) navigate(!notification.category && !notification.link && getNotificationPath(notification) ? "/tasks" : path);
   };
 
   // شاشة التحميل
@@ -225,12 +217,13 @@ function Notifications() {
 
         <div className="d-flex gap-2 flex-wrap">
 
+          <NoticePreferences />
           <button
             className="btn btn-outline-primary"
             onClick={markAllAsRead}
             disabled={unreadCount === 0}
           >
-            <i className="bi bi-check2-all ms-1"></i>
+            <i aria-hidden="true" className="bi bi-check2-all ms-1"></i>
             تحديد الكل كمقروء
           </button>
 
@@ -239,7 +232,7 @@ function Notifications() {
             onClick={handleDeleteAll}
             disabled={notifications.length === 0}
           >
-            <i className="bi bi-trash ms-1"></i>
+            <i aria-hidden="true" className="bi bi-trash ms-1"></i>
             حذف الكل
           </button>
 
@@ -254,7 +247,7 @@ function Notifications() {
           role="alert"
         >
           <span>
-            <i className="bi bi-exclamation-circle ms-2"></i>
+            <i aria-hidden="true" className="bi bi-exclamation-circle ms-2"></i>
             {error}
           </span>
 
@@ -262,12 +255,13 @@ function Notifications() {
             className="btn btn-outline-danger btn-sm"
             onClick={refreshNotifications}
           >
-            <i className="bi bi-arrow-clockwise ms-1"></i>
+            <i aria-hidden="true" className="bi bi-arrow-clockwise ms-1"></i>
             إعادة المحاولة
           </button>
         </div>
       )}
 
+      {!notificationsEnabled && <p className="alert alert-info">الإشعارات متوقفة. راجع تفضيلات الحساب وإعدادات العرض على جهازك.</p>}
       {/* Statistics */}
 
       <div className="row g-3 mb-4">
@@ -280,7 +274,7 @@ function Notifications() {
               </p>
 
               <h3 className="fw-bold">
-                {notifications.length}
+                {total}
               </h3>
             </div>
           </div>
@@ -324,12 +318,13 @@ function Notifications() {
           <div className="input-group">
 
             <span className="input-group-text bg-white">
-              <i className="bi bi-search"></i>
+              <i aria-hidden="true" className="bi bi-search"></i>
             </span>
 
             <input
               type="text"
               className="form-control"
+              aria-label="بحث الإشعارات"
               placeholder="ابحث في الإشعارات..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
@@ -362,7 +357,7 @@ function Notifications() {
                   }`}
                   onClick={() => setActiveFilter("all")}
                 >
-                  الكل ({notifications.length})
+                  الكل ({total})
                 </button>
 
                 <button
@@ -391,12 +386,13 @@ function Notifications() {
             </div>
 
             <div>
-              <label className="form-label fw-bold">
+              <label htmlFor="notice-type" className="form-label fw-bold">
                 نوع الإشعار
               </label>
 
               <select
                 className="form-select"
+                id="notice-type"
                 value={typeFilter}
                 onChange={(e) => setTypeFilter(e.target.value)}
               >
@@ -421,7 +417,7 @@ function Notifications() {
           {filteredNotifications.length === 0 ? (
 
             <div className="text-center py-5">
-              <i className="bi bi-bell-slash fs-1 text-muted"></i>
+              <i aria-hidden="true" className="bi bi-bell-slash fs-1 text-muted"></i>
 
               <h5 className="mt-3">
                 لا توجد إشعارات
@@ -460,7 +456,7 @@ function Notifications() {
                   tabIndex={notificationPath ? 0 : undefined}
                   onKeyDown={(e) => {
                     if (
-                      notificationPath &&
+                      e.currentTarget === e.target && notificationPath &&
                       (e.key === "Enter" || e.key === " ")
                     ) {
                       e.preventDefault();
@@ -507,7 +503,7 @@ function Notifications() {
                     <div className="d-flex align-items-center flex-wrap gap-3">
 
                       <small className="text-muted">
-                        <i className="bi bi-clock ms-1"></i>
+                        <i aria-hidden="true" className="bi bi-clock ms-1"></i>
                         {formatDate(
                           notification.date ||
                           notification.createdAt
@@ -525,8 +521,8 @@ function Notifications() {
 
                     {notificationPath && (
                       <small className="text-primary d-block mt-2">
-                        <i className="bi bi-box-arrow-up-left ms-1"></i>
-                        اضغط لفتح المهام
+                        <i aria-hidden="true" className="bi bi-box-arrow-up-left ms-1"></i>
+                        فتح التفاصيل
                       </small>
                     )}
 
@@ -545,7 +541,7 @@ function Notifications() {
                           markAsRead(notification.id);
                         }}
                       >
-                        <i className="bi bi-check2"></i>
+                        <i aria-hidden="true" className="bi bi-check2"></i>
                       </button>
                     )}
 
@@ -557,7 +553,7 @@ function Notifications() {
                         deleteNotification(notification.id);
                       }}
                     >
-                      <i className="bi bi-trash"></i>
+                      <i aria-hidden="true" className="bi bi-trash"></i>
                     </button>
 
                   </div>
@@ -568,6 +564,10 @@ function Notifications() {
 
           )}
 
+          {notifications.length < total && <div className="text-center mt-3">
+            <p className="text-muted">البحث والفلاتر تشمل {notifications.length} من {total} إشعار</p>
+            <button className="btn btn-outline-primary" onClick={loadMore}>تحميل المزيد</button>
+          </div>}
         </div>
       </div>
 

@@ -1,43 +1,21 @@
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import { useNotifications } from "../context/useNotifications";
+import NoticePreferences from "../components/dashboard/NoticePreferences";
 import { useTheme } from "../context/ThemeContext";
 
 function Settings() {
   const { isDarkMode, toggleTheme } = useTheme();
 
-  const [notifications, setNotifications] = useState(() => {
-    try {
-      const saved = localStorage.getItem("appSettings");
-      const parsed = saved ? JSON.parse(saved) : {};
-
-      return parsed.notifications ?? true;
-    } catch {
-      return true;
-    }
-  });
-
+  const { deviceEnabled: notifications, changeDeviceSetting } = useNotifications();
   const [message, setMessage] = useState("");
-
-  // Save Notification Settings
-  useEffect(() => {
-    let currentSettings = {};
-    try {
-      currentSettings = JSON.parse(localStorage.getItem("appSettings") || "{}");
-    } catch {
-      currentSettings = {};
-    }
-
-    localStorage.setItem(
-      "appSettings",
-      JSON.stringify({ ...currentSettings, notifications })
-    );
-    window.dispatchEvent(new Event("app-settings-updated"));
-  }, [notifications]);
-
-  // Handle Notification Toggle
   const handleNotificationsChange = () => {
-    setNotifications((prev) => !prev);
-    setMessage("تم تحديث إعدادات الإشعارات بنجاح");
+    try {
+      changeDeviceSetting(!notifications);
+      setMessage("تم تحديث إعدادات الإشعارات بنجاح");
+    } catch {
+      setMessage("تعذّر حفظ الاختيار في المتصفح.");
+    }
   };
 
   // Handle Theme Toggle
@@ -115,7 +93,7 @@ function Settings() {
               </h6>
 
               <small className="text-muted">
-                تفعيل أو إيقاف استقبال إشعارات المنصة
+                عرض إشعارات حسابك على هذا الجهاز
               </small>
             </div>
 
@@ -130,6 +108,7 @@ function Settings() {
             </div>
 
           </div>
+          <NoticePreferences />
 
         </div>
       </div>

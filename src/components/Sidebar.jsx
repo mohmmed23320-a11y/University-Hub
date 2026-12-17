@@ -118,6 +118,26 @@ function Sidebar({ isOpen, onClose }) {
                   <i className="bi bi-list-check"></i>
                   <span>المهام الدراسية</span>
                 </NavLink>
+
+                <NavLink to="/library" className={linkClass} onClick={handleNavigation}>
+                  <i className="bi bi-bookshelf"></i>
+                  <span>المكتبة الدراسية</span>
+                </NavLink>
+
+                <NavLink to="/fahim" className={linkClass} onClick={handleNavigation}>
+                  <i className="bi bi-stars" aria-hidden="true"></i>
+                  <span>فهيم - المساعد الذكي</span>
+                </NavLink>
+
+                <NavLink to="/study" className={linkClass} onClick={handleNavigation}>
+                  <i className="bi bi-stopwatch"></i>
+                  <span>مساحة المذاكرة</span>
+                </NavLink>
+
+                <NavLink to="/academic" className={linkClass} onClick={handleNavigation}>
+                  <i className="bi bi-mortarboard"></i>
+                  <span>المعدل والنتائج</span>
+                </NavLink>
               </>
             )}
 

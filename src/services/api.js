@@ -26,7 +26,13 @@ api.interceptors.request.use(
 
 // التعامل مع انتهاء صلاحية التوكن
 api.interceptors.response.use(
-  (response) => response,
+  (response) => {
+    const { method, url } = response.config;
+    if (method !== "get" && /^\/(tasks|dashboard\/events|study\/(focus|goals|exams)|notifications\/preferences)(\/|$)/.test(url)) {
+      window.dispatchEvent(new Event("hub-reminders-changed"));
+    }
+    return response;
+  },
 
   (error) => {
     const status = error.response?.status;

@@ -1,11 +1,29 @@
 
 import react from "@vitejs/plugin-react";
+import { readdirSync, readFileSync } from "node:fs";
 import { defineConfig } from "vite";
 import { VitePWA } from "vite-plugin-pwa";
 
 export default defineConfig({
   plugins: [
     react(),
+    {
+      name: "library-pdf-assets",
+      apply: "build",
+      generateBundle() {
+        // PDF.js resolves these auxiliary assets by their original filenames.
+        for (const folder of ["cmaps", "standard_fonts", "iccs", "wasm"]) {
+          const dir = "node_modules/pdfjs-dist/" + folder;
+          for (const file of readdirSync(dir)) {
+            this.emitFile({
+              type: "asset",
+              fileName: "pdfjs/" + folder + "/" + file,
+              source: readFileSync(dir + "/" + file),
+            });
+          }
+        }
+      },
+    },
 
     VitePWA({
       registerType: "autoUpdate",

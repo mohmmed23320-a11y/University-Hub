@@ -1,7 +1,9 @@
 
 import { useEffect, useState } from "react";
-import { useNotifications } from "../context/NotificationsContext";
+import { useNotifications } from "../context/useNotifications";
 import { useAuth } from "../context/AuthContext";
+import { dayKey } from "../utils/dashboard";
+import StudentTasks from "../components/dashboard/StudentTasks";
 import {
   getMyTasks,
   createTask,
@@ -40,6 +42,11 @@ const getTaskStatus = (task) =>
   task?.completionStatus || task?.studentStatus || task?.status || "Pending";
 
 function Tasks() {
+  const { user } = useAuth();
+  return user?.role === "student" ? <StudentTasks key={user.id || user._id} /> : <ManagementTasks />;
+}
+
+function ManagementTasks() {
   const { addNotification } = useNotifications();
   const { user } = useAuth();
 
@@ -90,7 +97,8 @@ function Tasks() {
   };
 
   useEffect(() => {
-    fetchTasks();
+    const timer = setTimeout(fetchTasks, 0);
+    return () => clearTimeout(timer);
   }, []);
 
   // ==================================
@@ -141,7 +149,8 @@ function Tasks() {
       const taskData = {
         title: formData.title.trim(),
         description: formData.description.trim(),
-        dueDate: formData.dueDate || null,
+        dueDate: editingTask?.dueDate && dayKey(editingTask.dueDate) === formData.dueDate
+          ? editingTask.dueDate : formData.dueDate || null,
         priority: formData.priority,
         type: isStudent ? "personal" : "academic",
       };
@@ -212,7 +221,7 @@ function Tasks() {
       title: task.title || "",
       description: task.description || "",
       dueDate: task.dueDate
-        ? String(task.dueDate).split("T")[0]
+        ? dayKey(task.dueDate)
         : "",
       priority: task.priority || "Medium",
       department: task.department || "",
@@ -769,7 +778,7 @@ function Tasks() {
                       <i className="bi bi-calendar me-2"></i>
                       موعد التسليم:{" "}
                       {task.dueDate
-                        ? String(task.dueDate).split("T")[0]
+                        ? dayKey(task.dueDate)
                         : "غير محدد"}
                     </p>
 

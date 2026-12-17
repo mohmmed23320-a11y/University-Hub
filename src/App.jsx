@@ -23,6 +23,10 @@ const Settings = lazy(() => import("./Pages/Settings"));
 const Notifications = lazy(() => import("./Pages/Notifications"));
 const Resources = lazy(() => import("./Pages/Resources"));
 const AIAssistant = lazy(() => import("./Pages/AIAssistant"));
+const StudyHub = lazy(() => import("./Pages/StudyHub"));
+const AcademicHub = lazy(() => import("./Pages/AcademicHub"));
+const Library = lazy(() => import("./Pages/Library"));
+const Fahim = lazy(() => import("./Pages/Fahim"));
 
 // Admin Pages
 const AdminSubjects = lazy(() => import("./Pages/AdminSubjects"));
@@ -100,6 +104,34 @@ function App() {
               </DashboardLayout>
             }
           />
+
+          <Route element={<ProtectedRoute allowedRoles={["student"]} />}>
+            <Route path="/fahim" element={<DashboardLayout><Fahim /></DashboardLayout>} />
+            <Route
+              path="/library"
+              element={
+                <DashboardLayout>
+                  <Library />
+                </DashboardLayout>
+              }
+            />
+            <Route
+              path="/study"
+              element={
+                <DashboardLayout>
+                  <StudyHub />
+                </DashboardLayout>
+              }
+            />
+            <Route
+              path="/academic"
+              element={
+                <DashboardLayout>
+                  <AcademicHub />
+                </DashboardLayout>
+              }
+            />
+          </Route>
 
           <Route
             path="/ai-assistant"

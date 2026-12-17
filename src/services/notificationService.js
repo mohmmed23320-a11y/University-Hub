@@ -2,8 +2,8 @@
 import api from "./api";
 
 // Get My Notifications
-export const getMyNotifications = async () => {
-  const response = await api.get("/notifications");
+export const getMyNotifications = async (page = 1, signal) => {
+  const response = await api.get("/notifications", { params: { page }, signal, timeout: 15000 });
   return response.data;
 };
 

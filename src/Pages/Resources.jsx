@@ -1,5 +1,5 @@
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useAuth } from "../context/AuthContext";
 import {
   getAllResources,
@@ -22,6 +22,8 @@ function Resources() {
   const [loading, setLoading] = useState(true);
   const [subjectsLoading, setSubjectsLoading] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [progress, setProgress] = useState(0);
+  const uploadLockRef = useRef(false);
   const [deletingId, setDeletingId] = useState("");
 
   const [error, setError] = useState("");
@@ -119,33 +121,28 @@ function Resources() {
 
   const handleSubmit = async (event) => {
     event.preventDefault();
+    if (uploadLockRef.current) return;
 
     setError("");
     setSuccess("");
 
-    if (
-      !form.title.trim() ||
-      !form.subject ||
-      !form.academicYear ||
-      !form.file
-    ) {
-      setError(
-        "من فضلك أدخل اسم المورد واختر المادة والسنة الدراسية والملف"
-      );
+    if (!form.title.trim() || !form.subject || !form.academicYear || !form.file) {
+      setError("من فضلك أدخل اسم المورد واختر المادة والسنة الدراسية والملف");
       return;
     }
 
-    const selectedSubject = subjects.find(
-      (subject) => subject._id === form.subject
-    );
+    if (form.file.size > 10 * 1024 * 1024) {
+      setError("حجم الملف أكبر من الحد المسموح وهو 10 ميجابايت");
+      return;
+    }
 
+    const selectedSubject = subjects.find((subject) => subject._id === form.subject);
     if (!selectedSubject) {
       setError("المادة المختارة غير موجودة");
       return;
     }
 
     const payload = new FormData();
-
     payload.append("title", form.title.trim());
     payload.append("description", form.description.trim());
     payload.append("subject", form.subject);
@@ -154,10 +151,13 @@ function Resources() {
     payload.append("type", form.type);
     payload.append("file", form.file);
 
+    let uploadSucceeded = false;
+    uploadLockRef.current = true;
     try {
       setSaving(true);
-
-      await createResource(payload);
+      setProgress(0);
+      await createResource(payload, setProgress);
+      uploadSucceeded = true;
 
       setForm({
         title: "",
@@ -168,26 +168,45 @@ function Resources() {
         type: "Other",
         file: null,
       });
-
-      const fileInput = document.getElementById(
-        "resource-file-input"
-      );
-
-      if (fileInput) {
-        fileInput.value = "";
-      }
-
+      const fileInput = document.getElementById("resource-file-input");
+      if (fileInput) fileInput.value = "";
       setSuccess("تم رفع المورد بنجاح");
-
-      await fetchResources();
     } catch (err) {
-      setError(
-        err.response?.data?.message ||
-          "تعذر رفع المورد"
-      );
+      const status = err.response?.status;
+      const apiMessage = err.response?.data?.message;
+      const code = err.code;
+      const uncertain = [500, 502, 504].includes(status) ||
+        ["ECONNABORTED", "ETIMEDOUT", "ERR_NETWORK"].includes(code) || !err.response;
+
+      if (status === 413) {
+        setError("حجم الطلب أكبر من الحد الذي يقبله الخادم أو منصة الاستضافة. جرّب ملفًا أصغر.");
+      } else if (status === 400) {
+        setError("الملف أو البيانات المُرسلة غير صالحة. راجع البيانات ونوع الملف وحجمه ثم حاول مرة أخرى.");
+      } else if (status === 401) {
+        setError("انتهت صلاحية تسجيل الدخول. سجّل الدخول مرة أخرى ثم حاول رفع الملف.");
+      } else if (status === 403) {
+        setError("ليست لديك صلاحية لرفع مورد لهذه المادة.");
+      } else if (/cloudinary/i.test(apiMessage || "")) {
+        setError(`تعذر إتمام الرفع بسبب إعدادات Cloudinary: ${apiMessage}`);
+      } else if (status === 500) {
+        setError(`حدث خطأ أثناء معالجة الملف على الخادم.${uncertain ? " نتيجة الرفع غير مؤكدة؛ حدّث قائمة الموارد قبل إعادة المحاولة لتجنب التكرار." : ""}`);
+      } else if (status === 502 || status === 504) {
+        setError("انتهت مهلة الخادم أو البوابة أثناء الرفع. نتيجة الرفع غير مؤكدة؛ حدّث قائمة الموارد قبل إعادة المحاولة لتجنب التكرار.");
+      } else if (["ECONNABORTED", "ETIMEDOUT"].includes(code)) {
+        setError("انتهت مهلة الاتصال أثناء الرفع. نتيجة الرفع غير مؤكدة؛ حدّث قائمة الموارد قبل إعادة المحاولة لتجنب التكرار.");
+      } else if (code === "ERR_NETWORK" || !err.response) {
+        setError("تعذر الاتصال بالخادم. نتيجة الرفع غير مؤكدة؛ حدّث قائمة الموارد قبل إعادة المحاولة لتجنب التكرار.");
+      } else {
+        setError(apiMessage || "تعذر رفع المورد. راجع الاتصال وحاول مرة أخرى.");
+      }
     } finally {
+      uploadLockRef.current = false;
       setSaving(false);
+      setProgress(0);
     }
+
+    // Refresh is independent of the upload result; fetchResources reports its own errors.
+    if (uploadSucceeded) await fetchResources();
   };
 
   // ==================================
@@ -456,6 +475,32 @@ function Resources() {
                 {/* Submit */}
 
                 <div className="col-12">
+                  {saving && (
+                    <div className="mb-3" aria-live="polite">
+                      <div className="d-flex justify-content-between small mb-1">
+                        <span>
+                          {progress >= 100
+                            ? "اكتمل إرسال الملف، في انتظار تأكيد السيرفر..."
+                            : `جاري رفع الملف... ${progress}%`}
+                        </span>
+                        <span>{progress}%</span>
+                      </div>
+                      <div
+                        className="progress"
+                        role="progressbar"
+                        aria-label="تقدم رفع الملف"
+                        aria-valuemin={0}
+                        aria-valuemax={100}
+                        aria-valuenow={progress}
+                        dir="rtl"
+                      >
+                        <div
+                          className="progress-bar bg-primary"
+                          style={{ width: `${progress}%`, transition: "width 0.3s ease" }}
+                        />
+                      </div>
+                    </div>
+                  )}
                   <button
                     className="btn btn-primary"
                     type="submit"

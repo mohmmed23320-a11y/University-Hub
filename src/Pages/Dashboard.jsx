@@ -6,6 +6,7 @@ import StatCard from "../components/StatCard";
 import DeferredTasksChart from "../components/DeferredTasksChart";
 import api from "../services/api";
 import { useAuth } from "../context/AuthContext";
+import StudentHome from "../components/dashboard/StudentHome";
 
 const weekDays = [
   "Sunday",
@@ -152,6 +153,11 @@ const getLectureSemester = (lecture) => {
 };
 
 function Dashboard() {
+  const { user } = useAuth();
+  return user?.role === "student" ? <StudentHome key={user.id || user._id} /> : <ManagementDashboard />;
+}
+
+function ManagementDashboard() {
   const { user } = useAuth();
 
   const isStudent = user?.role === "student";
@@ -321,7 +327,7 @@ function Dashboard() {
     user?.semester,
     user?.department,
     user?.managedDepartment,
-    user?.role,
+    user?.role, isStudent, isDepartmentAdmin, isSuperAdmin,
   ]);
 
   // Academic tasks use each student's own completion status.

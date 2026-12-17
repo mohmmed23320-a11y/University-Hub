@@ -1452,10 +1452,16 @@ body,
 /* Mobile */
 
 @media (max-width: 575.98px) {
+  .top-navbar .navbar-notifications-wrapper {
+    position: static;
+  }
+
   .notifications-dropdown {
-    width: 340px;
-    left: -55px;
-    max-width: calc(100vw - 20px);
+    width: min(360px, calc(100% - 20px));
+    left: 10px;
+    top: calc(100% + 6px);
+    max-height: calc(100dvh - 100px);
+    overflow-y: auto;
   }
 
   .notifications-dropdown-header {
@@ -2177,6 +2183,40 @@ textarea {
 
 .notifications-page .notification-content {
   color: var(--text-primary);
+  overflow-wrap: anywhere;
+}
+
+.notifications-page .clickable-notification:hover {
+  background: var(--surface-hover) !important;
+}
+
+@media (max-width: 576px) {
+  .notifications-page .notification-actions {
+    width: auto;
+    margin-inline: auto 0;
+  }
+
+  .notifications-page .btn-group {
+    max-width: 100%;
+  }
+
+  .notifications-page .btn-group .btn {
+    padding-inline: .45rem;
+    font-size: .85rem;
+  }
+
+  .top-navbar .navbar-heading small {
+    display: none;
+  }
+
+  .top-navbar .navbar-start, .top-navbar .navbar-heading {
+    min-width: 0;
+  }
+
+  .top-navbar .navbar-heading h5 {
+    margin: 0;
+    line-height: 1.4;
+  }
 }
 
 /* Profile */

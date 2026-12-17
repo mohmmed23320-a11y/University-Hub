@@ -8,7 +8,7 @@ import {
 } from "react-router-dom";
 
 import { useAuth } from "../context/AuthContext";
-import { useNotifications } from "../context/NotificationsContext";
+import { useNotifications } from "../context/useNotifications";
 import { useTheme } from "../context/ThemeContext";
 
 function Navbar({ onToggleSidebar }) {
@@ -17,7 +17,7 @@ function Navbar({ onToggleSidebar }) {
   const {
     notifications,
     unreadCount,
-    markAsRead,
+    openNotice, refreshNotifications, markAllAsRead, loading, error, notificationsEnabled,
   } = useNotifications();
 
   const { isDarkMode, toggleTheme } = useTheme();
@@ -55,6 +55,10 @@ function Navbar({ onToggleSidebar }) {
     "/settings": "الإعدادات",
     "/notifications": "الإشعارات",
     "/resources": "الموارد الدراسية",
+    "/study": "مساحة المذاكرة",
+    "/academic": "المعدل والنتائج",
+    "/library": "المكتبة الدراسية",
+    "/fahim": "فهيم",
     "/admin": "لوحة الإدارة",
     "/admin/subjects": "إدارة المواد",
     "/admin/students": "إدارة الطلاب",
@@ -114,11 +118,13 @@ function Navbar({ onToggleSidebar }) {
     };
   }, []);
 
-  // Close dropdowns when navigating
-  useEffect(() => {
+  // Close menus on a page change, keeping in-page navigation (e.g. PDF links) intact.
+  const [menuPath, setMenuPath] = useState(location.pathname);
+  if (menuPath !== location.pathname) {
+    setMenuPath(location.pathname);
     setShowProfile(false);
     setShowNotifications(false);
-  }, [location.pathname]);
+  }
 
   // Notification icons
   const notificationIcons = {
@@ -149,19 +155,16 @@ function Navbar({ onToggleSidebar }) {
     }
 
     return parsedDate.toLocaleDateString("ar-EG", {
+      timeZone: "Africa/Cairo",
       day: "numeric",
       month: "short",
     });
   };
 
   // Notification click
-  const handleNotificationClick = (notification) => {
-    if (!notification.read) {
-      markAsRead(notification.id);
-    }
-
+  const handleNotificationClick = async (notification) => {
     setShowNotifications(false);
-    navigate("/notifications");
+    navigate(await openNotice(notification) || "/notifications");
   };
 
   // Latest 4 notifications
@@ -180,9 +183,9 @@ function Navbar({ onToggleSidebar }) {
           <i className="bi bi-list"></i>
         </button>
 
-        <div className="navbar-heading">
+        <div className={location.pathname === "/library" ? "navbar-heading lib-nav-heading" : "navbar-heading"}>
           <h5>{currentTitle}</h5>
-          <small>مرحباً بك في University Hub</small>
+          <small className={location.pathname === "/fahim" ? "d-none d-sm-inline" : undefined}>مرحباً بك في University Hub</small>
         </div>
       </div>
 
@@ -236,9 +239,10 @@ function Navbar({ onToggleSidebar }) {
           <button
             type="button"
             className="navbar-icon-btn notification-trigger"
-            onClick={() =>
-              setShowNotifications((prev) => !prev)
-            }
+            onClick={() => {
+              if (!showNotifications) refreshNotifications();
+              setShowNotifications((prev) => !prev);
+            }}
             aria-label="الإشعارات"
             aria-expanded={showNotifications}
           >
@@ -261,12 +265,14 @@ function Navbar({ onToggleSidebar }) {
                   </small>
                 </div>
 
+                {unreadCount > 0 && <button type="button" className="btn btn-sm btn-link" onClick={markAllAsRead}>قراءة الكل</button>}
                 <span className="notifications-header-icon">
                   <i className="bi bi-bell"></i>
                 </span>
               </div>
 
               <div className="notifications-dropdown-list">
+                {error && <p className="text-danger p-2" role="alert">{error}</p>}
                 {recentNotifications.length > 0 ? (
                   recentNotifications.map((notification) => {
                     const icon =
@@ -318,7 +324,7 @@ function Navbar({ onToggleSidebar }) {
                 ) : (
                   <div className="notifications-empty">
                     <i className="bi bi-bell-slash"></i>
-                    <p>لا توجد إشعارات حاليًا</p>
+                    <p>{loading ? "جاري التحميل…" : notificationsEnabled ? "لا توجد إشعارات حاليًا" : "الإشعارات متوقفة"}</p>
                   </div>
                 )}
               </div>
